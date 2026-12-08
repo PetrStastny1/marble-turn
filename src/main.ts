@@ -18,6 +18,7 @@ import { dailyWindow } from './shell/daily.ts'
 import { actionButton, createModal, type WindowContent } from './shell/dialog.ts'
 import { createGameplay } from './shell/gameplay.ts'
 import { icon } from './shell/icons.ts'
+import { createInterstitialPolicy } from './shell/interstitial.ts'
 import { createLevelSelect, nextLevel } from './shell/levelSelect.ts'
 import { resultWindow } from './shell/result.ts'
 import { settingsWindow } from './shell/settings.ts'
@@ -86,6 +87,11 @@ let attemptId = 0
 let loading = true
 let dailyAdFailed = false
 
+const interstitials = createInterstitialPolicy(
+  (import.meta.env.DEV && window.__gameTestInterstitial) || gameConfig.interstitial,
+  () => performance.now(),
+)
+
 const frame = document.createElement('section')
 frame.className = 'frame'
 frame.dataset.covered = ''
@@ -99,9 +105,11 @@ pauseButton.append(icon('pause'))
 pauseButton.addEventListener('click', () => openPause())
 frame.append(host, pauseButton)
 
+const createTitleScene = game.createTitleScene?.bind(game)
 const title = createTitle({
   name: gameConfig.name,
   text,
+  createScene: createTitleScene && ((sceneHost) => createTitleScene(sceneHost, services)),
   onPlay: () => void openLevel(nextLevel(save.profile)),
   onLevels: () => showLevelSelect(),
   onSettings: () => openSettings(closeWindow),
@@ -172,7 +180,7 @@ async function retrying(step: () => Promise<void> | void): Promise<void> {
           const again = actionButton(text('retry'), () => {
             closeWindow()
             retry()
-          }, true)
+          }, true, 'restart')
           return { title: text('startErrorTitle'), body: [message], actions: [again] }
         })
       })
@@ -276,10 +284,10 @@ function pauseWindow(): WindowContent {
   return {
     title: text('paused'),
     actions: [
-      actionButton(text('resume'), closeWindow, true),
-      actionButton(text('restart'), restartLevel),
-      actionButton(text('settings'), () => openSettings(() => openWindow(pauseWindow))),
-      actionButton(text('levels'), showLevelSelect),
+      actionButton(text('resume'), closeWindow, true, 'play'),
+      actionButton(text('restart'), restartLevel, false, 'restart'),
+      actionButton(text('settings'), () => openSettings(() => openWindow(pauseWindow)), false, 'settings'),
+      actionButton(text('levels'), showLevelSelect, false, 'levels'),
     ],
     dismiss: closeWindow,
   }
@@ -369,11 +377,11 @@ function finishAttempt(outcome: LevelOutcome): void {
   }, resultDelayMs)
 }
 
-/** From the result window to the next level, with an interstitial in between where the platform shows ads. */
+/** From the result window to the next level, with an interstitial in between where the platform shows ads and the rules allow one. */
 async function playNext(level: number): Promise<void> {
   gameplay.hold('menu')
   closeWindow()
-  if (platform.supportsAd('interstitial')) await showAd('interstitial')
+  if (platform.supportsAd('interstitial') && interstitials.allowAfterWin(level - 1)) await showAd('interstitial')
   await openLevel(level)
 }
 
@@ -402,7 +410,7 @@ function offerDaily(): void {
       rewardedAds: platform.supportsAd('rewarded'),
       adFailed: dailyAdFailed,
       onClaim: (multiplier) => void claimDaily(multiplier),
-      onClose: closeWindow,
+      onClose: () => void claimDaily(1),
     }),
   )
 }
