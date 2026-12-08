@@ -55,16 +55,16 @@
   --duration: 250ms;
 
   /* Colours */
-  --accent: #0a66d8;
+  --accent: #1a62d6;
   --accent-contrast: #ffffff;
-  --accent-tint: rgb(10 102 216 / 0.12);
+  --accent-tint: rgb(26 98 214 / 0.12);
 
   --surface: #ffffff;
   --fill: rgb(120 120 128 / 0.12);
   --fill-strong: rgb(120 120 128 / 0.2);
 
-  --label: #1d1d1f;
-  --label-secondary: rgb(60 60 67 / 0.8);
+  --label: #1d2433;
+  --label-secondary: #4a5568;
   --label-tertiary: rgb(60 60 67 / 0.45);
   --separator: rgb(60 60 67 / 0.16);
 
@@ -81,7 +81,7 @@
   /* Panels over the backdrop: translucent with a blur, so any backdrop picture keeps the text readable */
   --material-sheet: rgb(255 255 255 / 0.8);
   --material-blur: saturate(180%) blur(24px);
-  --backdrop-fallback: #e6ece9;
+  --backdrop-fallback: #e5ecf7;
   /* Dims the screen behind a window */
   --scrim: rgb(0 0 0 / 0.32);
 }
