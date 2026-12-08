@@ -203,6 +203,9 @@ export const marbleGame: GameDefinition<null> = {
       schedule()
     }
 
+    /** Rings of light of filled holes, which Undo stops when it brings their marble back. */
+    const holeLights = new WeakSet<Motion>()
+
     const startEffect = (motion: Motion) => {
       const effect: Running = { motion, elapsed: 0, fired: 0, cue: answer, done: () => {} }
       effects.push(effect)
@@ -223,7 +226,9 @@ export const marbleGame: GameDefinition<null> = {
         }
         sound('star')
         pulse('success')
-        startEffect(holeLightMotion(scene, cue.color))
+        const light = holeLightMotion(scene, cue.color)
+        holeLights.add(light)
+        startEffect(light)
       } else if (cue.kind === 'fall') {
         sound('blocked')
         pulse('failure')
@@ -269,13 +274,7 @@ export const marbleGame: GameDefinition<null> = {
       pulse('tap')
       animate(tipMotion(scene, before, result.tip, pace()), {
         done: () => {
-          if (outcomeOf(game.attempt.state) !== 'playing') {
-            finish(game)
-            return
-          }
-          const waiting = queued
-          queued = undefined
-          if (waiting) startTip(game, waiting)
+          if (outcomeOf(game.attempt.state) !== 'playing') finish(game)
         },
       })
     }
@@ -299,6 +298,8 @@ export const marbleGame: GameDefinition<null> = {
       game.attempt = undoAttempt(game.attempt)
       game.sunk = sunkIn(game)
       const last = game.tips.pop()!
+      effects = effects.filter((effect) => !holeLights.has(effect.motion))
+      for (const roll of last.rolls) if (roll.end === 'sunk') scene.setHoleLight(roll.color, 1)
       resetWait()
       showHud(game)
       sound('move')
@@ -308,7 +309,10 @@ export const marbleGame: GameDefinition<null> = {
     /** The player's Restart: the start state with the move counter at 0, ignored during an animation. */
     const restartByPlayer = () => {
       const game = current
-      if (!game || game.finished || paused || playback || running) return
+      if (!game || game.finished || paused || playback) return
+      // Restart during an animation is ignored, but it still drops the tip waiting for it: the player chose otherwise.
+      queued = undefined
+      if (running) return
       game.attempt = restartAttempt(game.attempt)
       game.sunk = new Set()
       game.tips = []
@@ -334,6 +338,10 @@ export const marbleGame: GameDefinition<null> = {
         if (active.elapsed === active.motion.duration) {
           running = undefined
           active.done()
+          // The tip asked for in the last 150 ms of any animation (a tip, Undo, the start of a level) plays now (§4).
+          const waiting = queued
+          queued = undefined
+          if (waiting && !running && current && !current.finished) startTip(current, waiting)
         }
       } else if (playback && current) {
         // The pause between moves is no animation: a slow device waits it in real time instead of stretching it.
