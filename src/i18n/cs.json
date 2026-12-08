@@ -54,5 +54,7 @@
   "tipRight": "Překlopit doprava",
   "tipUp": "Překlopit nahoru",
   "tipDown": "Překlopit dolů",
-  "undo": "Vrátit tah"
+  "undo": "Vrátit tah",
+  "levelProgress": "Úroveň {level}/{count}",
+  "goalProgress": "Kuličky v jamkách: {sunk} z {total}"
 }

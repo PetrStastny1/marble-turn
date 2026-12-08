@@ -24,7 +24,7 @@ async function openLevel(page: Page, number: number) {
   await expect(page.locator('.game-host canvas')).toBeVisible()
   await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined && window.__marbleTest !== undefined)).toBe(true)
   await page.evaluate((level) => window.__gameTestControl!.openLevel(level), number)
-  await expect(page.locator('.marble-level')).toHaveText(`Level ${number}`)
+  await expect(page.locator('.marble-level')).toHaveText(`Level ${number}/${levels.length}`)
   // The body appears first (BRIEF §8, start of a level); input during that animation is not taken.
   await idle(page)
 }
@@ -472,4 +472,96 @@ test('gameplay starts for the portal only after the body appeared', async ({ pag
     start.from,
   )
   expect(atStart).toBe(0)
+})
+
+test.describe('goal and progress in the HUD (BRIEF §9.4)', () => {
+  const hudStars = (page: Page, stars: number) => page.locator('.marble-hud').getByRole('img', { name: `Stars: ${stars}` })
+  const goal = (page: Page, sunk: number, total: number) =>
+    page.getByRole('img', { name: `Marbles in their holes: ${sunk} of ${total}` })
+
+  test('the stars still earned fall with extra moves and come back with Restart', async ({ page }) => {
+    await openLevel(page, 2)
+    await expect(hudStars(page, 3)).toBeVisible()
+    await expect(goal(page, 0, 1)).toBeVisible()
+    // Undo keeps the count (BRIEF §7): 2 moves still earn 3 stars on a 2-move level, the third earns 2.
+    for (const key of ['ArrowRight', 'Backspace', 'ArrowRight', 'Backspace', 'ArrowUp']) {
+      await idle(page)
+      await page.keyboard.press(key)
+    }
+    await idle(page)
+    await expect(movesText(page)).toHaveText('Moves: 3 · ★★★ 2')
+    await expect(hudStars(page, 2)).toBeVisible()
+    await page.getByRole('button', { name: 'Restart' }).click()
+    await expect(hudStars(page, 3)).toBeVisible()
+  })
+
+  test('every marble of the level shows in the goal in its colour and turns into a tick when it sinks', async ({ page }) => {
+    await openLevel(page, 6)
+    await expect(goal(page, 0, 2)).toBeVisible()
+    const chips = page.locator('.marble-goal .marble-chip')
+    await expect(chips).toHaveCount(2)
+    expect(await chips.evaluateAll((all) => all.map((chip) => `${(chip as SVGElement).dataset.color} ${(chip as SVGElement).dataset.sunk}`))).toEqual([
+      'red false',
+      'blue false',
+    ])
+    await page.evaluate(() => window.__gameTestControl!.playSolution())
+    await expect(goal(page, 2, 2)).toHaveCount(1)
+    await expect(page.locator('.marble-goal .marble-chip[data-sunk="true"]')).toHaveCount(2)
+  })
+
+  test('a marble counts as sunk only once the animation sank it, not when the tip starts', async ({ page }) => {
+    await openLevel(page, 1)
+    await page.keyboard.press('ArrowDown')
+    const atStart = await page.evaluate(() => ({
+      marbles: window.__marbleTest!.state()!.marbles,
+      left: window.__marbleTest!.remainingMs(),
+      goal: document.querySelector('.marble-goal')!.getAttribute('aria-label'),
+    }))
+    // The rules already took the marble off; the sinking (260 ms, BRIEF §8) is still ahead in the animation.
+    expect(atStart.marbles).toEqual({})
+    expect(atStart.left).toBeGreaterThan(260)
+    expect(atStart.goal).toBe('Marbles in their holes: 0 of 1')
+    await expect(goal(page, 1, 1)).toHaveCount(1, resultWait)
+  })
+})
+
+test('the game\'s buttons are icon buttons with a name and at least a 48 px target', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openLevel(page, 1)
+  for (const name of ['Pause', 'Undo', 'Restart', ...Object.values(arrowNames)]) {
+    const button = page.getByRole('button', { name })
+    await expect(button.locator('svg')).toHaveCount(1)
+    await expect(button).toHaveText('')
+    const box = (await button.boundingBox())!
+    expect(box.width, name).toBeGreaterThanOrEqual(48)
+    expect(box.height, name).toBeGreaterThanOrEqual(48)
+  }
+})
+
+test.describe('the title scene', () => {
+  const returning = { today: '2026-12-01' as const, stored: profile({ results: { 1: { stars: 3, best: 1 } }, unlockedLevel: 2 }) }
+  const sceneShot = (page: Page) => page.locator('.title-scene canvas').screenshot()
+
+  test('the cube tips beside the title and the scene hides once a level is played', async ({ page }) => {
+    await openShell(page, returning)
+    const canvas = page.locator('.title-scene canvas')
+    await expect(canvas).toBeVisible()
+    const first = await sceneShot(page)
+    // One tip every 1.6 s.
+    await expect.poll(async () => (await sceneShot(page)).equals(first), { timeout: 5000 }).toBe(false)
+    await page.getByRole('button', { name: 'Play' }).click()
+    await expect(page.locator('.marble-level')).toHaveText(`Level 2/${levels.length}`)
+    await expect(canvas).toBeHidden()
+  })
+
+  test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+    test('the cube stands still', async ({ page }) => {
+      await openShell(page, returning)
+      await expect(page.locator('.title-scene canvas')).toBeVisible()
+      const first = await sceneShot(page)
+      await page.waitForTimeout(2000)
+      expect((await sceneShot(page)).equals(first)).toBe(true)
+    })
+  })
 })

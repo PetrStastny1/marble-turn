@@ -41,6 +41,7 @@ Každý worktree a každý souběžný běh má vlastní `PORT` a `E2E_PORT`. P�
 - `src/marble/logic/`: pravidla hry (kostka, sousední pole, tah, gravitace, výhra/prohra, Undo/Restart, hvězdy). Čistý TypeScript bez Three.js, DOM, času a náhody.
 - `src/marble/index.ts`: hra podle kontraktu (`marbleGame`), pokus o úroveň, fronta tahu, přehrání řešení.
 - `src/marble/render/`: Three.js scéna, animace, vstup a HUD.
+- `src/marble/title.ts`: scéna za titulní obrazovkou (`createTitleScene`, spec R7 šablony): kostka úrovně 6 přehrává své řešení.
 - `src/marble/levels/levels.json`: dodané úrovně, zapisuje jen `npm run levels:prototype`; hra je čte přes `src/marble/levels/index.ts`.
 - `src/dev/` + `sounds.html`: jen pro vývoj, do buildu se nedostanou.
 - `tools/marble/`: `LevelGame` hry (`marbleLevelGame`), zápis úrovní prototypu a jejich test.
@@ -89,6 +90,10 @@ Vynech generované a binární soubory: `package-lock.json`, `dist/`, `release/`
 ```bash
 git diff main -- . ':(exclude)package-lock.json' ':(exclude)*.png' ':(exclude)*.jpg' ':(exclude)*.webp' ':(exclude)*.svg' ':(exclude)*.mp3' ':(exclude)*.ogg' ':(exclude)*.woff2' ':(exclude)*.mp4'
 ```
+
+## Vzhled
+
+- Srovnání se schválenými hrami a z něj plynoucí pravidla vzhledu: `docs/design/COMPARISON.md`; paleta a scéna `docs/game/BRIEF.md` §9. Obal pro portály: `docs/design/cover/`. Kontrolní snímky A8: `docs/game/prototype-screens/` se seznamem `CHECKLIST.md`.
 
 ## Prostředí
 

@@ -1,11 +1,12 @@
-// The HUD over the scene (BRIEF §4, §7, §9.4): level number, moves with the three-star limit, Undo and Restart, the
-// four arrows around the body and the hand that teaches the first moves (§6). Plain DOM above the canvas; the text
-// comes from src/i18n.
+// The HUD over the scene (BRIEF §4, §7, §9.4): the level of all levels, the stars the moves still earn, moves with the
+// three-star limit, the goal (which marbles are still to sink), Undo and Restart, the four arrows around the body and
+// the hand that teaches the first moves (§6). Plain DOM above the canvas; the text comes from src/i18n.
 
 import type { MessageKey, Translate } from '../../i18n/contract.ts'
 import { directions } from '../logic/geometry.ts'
 import type { Direction } from '../logic/geometry.ts'
-import { arrowGap, arrowSize } from './scene.ts'
+import type { Color } from '../logic/rules.ts'
+import { arrowGap, arrowSize, marbleMarks, palette } from './scene.ts'
 import type { BodyLayout } from './scene.ts'
 import './hud.css'
 
@@ -17,6 +18,8 @@ const iconPaths = {
   down: '<path d="m6 9 6 6 6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
+  star:
+    '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   pointer:
     '<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
 } as const
@@ -41,9 +44,19 @@ const offsets: Readonly<Record<Direction, readonly [number, number]>> = {
   down: [0, 1],
 }
 
+/** One marble of the level's goal: it still has to reach its hole, or it already sank. */
+export interface GoalMarble {
+  color: Color
+  sunk: boolean
+}
+
 export interface HudStatus {
   level: number
+  levelCount: number
   moves: number
+  /** The stars a win would earn with the moves made so far. */
+  stars: 1 | 2 | 3
+  goal: readonly GoalMarble[]
   /** Most moves that still earn three stars: the level's shortest solution. */
   threeStars: number
   canUndo: boolean
@@ -73,11 +86,24 @@ export function createHud(text: Translate, actions: HudActions): Hud {
 
   const status = document.createElement('p')
   status.className = 'marble-status'
+  const heading = document.createElement('span')
+  heading.className = 'marble-heading'
   const level = document.createElement('span')
   level.className = 'marble-level'
+  const stars = document.createElement('span')
+  stars.className = 'marble-stars'
+  stars.setAttribute('role', 'img')
+  const starIcons = [0, 1, 2].map(() => icon('star'))
+  stars.append(...starIcons)
+  heading.append(level, stars)
   const moves = document.createElement('span')
   moves.className = 'marble-moves'
-  status.append(level, moves)
+  status.append(heading, moves)
+
+  // The goal: one marble per colour, drawn with its mark (BRIEF §9.1); a sunk one turns into a tick in its colour.
+  const goal = document.createElement('p')
+  goal.className = 'marble-goal'
+  goal.setAttribute('role', 'img')
 
   const button = (className: string, name: keyof typeof iconPaths, press: () => void) => {
     const control = document.createElement('button')
@@ -110,7 +136,7 @@ export function createHud(text: Translate, actions: HudActions): Hud {
   hand.className = 'marble-hand'
   hand.hidden = true
   hand.append(icon('pointer'))
-  element.append(status, buttons, ...arrows.values(), hand)
+  element.append(status, goal, buttons, ...arrows.values(), hand)
 
   let current: HudStatus | undefined
   const applyTexts = () => {
@@ -118,8 +144,37 @@ export function createHud(text: Translate, actions: HudActions): Hud {
     restart.setAttribute('aria-label', text('restart'))
     for (const [direction, arrow] of arrows) arrow.setAttribute('aria-label', text(arrowLabels[direction]))
     if (!current) return
-    level.textContent = text('level', { level: current.level })
+    level.textContent = text('levelProgress', { level: current.level, count: current.levelCount })
+    stars.setAttribute('aria-label', text('stars', { stars: current.stars }))
+    starIcons.forEach((star, index) => star.classList.toggle('earned', index < current!.stars))
     moves.textContent = text('gameMoves', { moves: current.moves, limit: current.threeStars })
+    const sunk = current.goal.filter((marble) => marble.sunk).length
+    goal.setAttribute('aria-label', text('goalProgress', { sunk, total: current.goal.length }))
+  }
+
+  const showGoal = (marbles: readonly GoalMarble[]) => {
+    // The status beside it on portrait screens keeps clear of exactly this much.
+    element.style.setProperty('--goal-count', String(marbles.length))
+    goal.replaceChildren(
+      ...marbles.map(({ color, sunk }) => {
+        const chip = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        chip.setAttribute('viewBox', '0 0 24 24')
+        chip.setAttribute('aria-hidden', 'true')
+        chip.classList.add('marble-chip')
+        chip.dataset.color = color
+        chip.dataset.sunk = String(sunk)
+        const mark = marbleMarks[color].hole
+        const light = marbleMarks[color].light
+        // Fixed markup from the palette only, never player data.
+        chip.innerHTML = sunk
+          ? `<circle cx="12" cy="12" r="10.5" fill="${palette[color]}"/><path d="M7 12.5l3.2 3.2L17 8.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+          : `<circle cx="12" cy="12" r="10.5" fill="${palette[color]}"/>` +
+            (mark === 'bar' ? `<rect x="2.5" y="10" width="19" height="4" fill="${light}"/>` : '') +
+            (mark === 'dot' ? `<circle cx="7.5" cy="12" r="2.4" fill="${light}"/><circle cx="16.5" cy="12" r="2.4" fill="${light}"/>` : '') +
+            `<circle cx="12" cy="12" r="10.5" fill="none" stroke="#ffffff" stroke-width="1.5"/><ellipse cx="8.5" cy="7.5" rx="3" ry="2" fill="#ffffff" opacity="0.55"/>`
+        return chip
+      }),
+    )
   }
   applyTexts()
 
@@ -128,6 +183,7 @@ export function createHud(text: Translate, actions: HudActions): Hud {
     show(next) {
       current = next
       undo.disabled = !next.canUndo
+      showGoal(next.goal)
       applyTexts()
     },
     place(layout) {

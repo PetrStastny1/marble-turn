@@ -263,13 +263,18 @@ Při `prefersReducedMotion()` se rotace zkrátí na 120 ms, kutálení na 40 ms/
 
 Čistý, světlý, „hmatatelný“ styl inspirovaný Apple: skleněná kostka, lesklé kuličky, měkké světlo. Žádné textury ani cizí grafika.
 
+Po srovnání s 10 nedávno schválenými hrami CrazyGames (`docs/design/COMPARISON.md`, WP4) platí: paleta světlá a pestrá, pozadí je vždy nejklidnější vrstva, kuličky a jamky nejvýraznější, kolem kostky bohatší scéna (podstavec, dlaždice podlahy), cíl a postup úrovně vždy v HUD.
+
 ### 9.1 Paleta
 
 | Prvek | Barva |
 |---|---|
-| Pozadí (gradient shora dolů) | `#EEF3FA` → `#DCE6F5` |
+| Pozadí (`src/assets/backdrop-*.svg`) | gradient shora dolů `#EEF3FF` → `#F8F2FB`, měkké skvrny `#FFE3D6`, `#E7E1FF`, `#D8F3E8`, `#DBE8FF` v rozích, světlá záře uprostřed, drobné tvary v barvách kuliček s opacity 0,10–0,18 jen u okrajů |
 | Sklo kostky | `#FFFFFF`, opacity 0,16, hrany a zaoblení (poloměr 0,12 pole) `#FFFFFF` opacity 0,55 |
-| Drážky (trubičky) | `#8FA3BF`, poloměr 0,09 pole, na zadních stěnách přirozeně tlumené sklem |
+| Hrany skla | `#FFFFFF` opacity 0,85, tloušťka 0,035 pole |
+| Drážky (trubičky) | `#8EA6EC` s vlastním světlem 0,25, poloměr 0,09 pole, na zadních stěnách přirozeně tlumené sklem |
+| Podlaha | dlaždice po polích: `#5B8CFF` se světlým zaobleným čtvercem `#FFFFFF` 55 %, celá vrstva opacity 0,30 |
+| Podstavec | horní plocha `#FFFFFF`, bok `#FFC9D4`, stín `#3A3F7A` opacity 0,22 |
 | Kulička red / hole red | `#FF4D5E` |
 | Kulička blue / hole blue | `#2E7CF6` |
 | Kulička yellow / hole yellow | `#FFC21A` |
@@ -287,20 +292,22 @@ Při `prefersReducedMotion()` se rotace zkrátí na 120 ms, kutálení na 40 ms/
 Systémové: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. Žádné webové písmo.
 
 ### 9.3 Tvary a světlo
-- Kostka: zaoblená skleněná kostka, pod ní měkký stín (radiální gradient na rovině, opacity 0,18).
-- Kuličky: koule poloměr 0,32 pole, `MeshStandardMaterial` roughness 0,25, metalness 0,1, jedno bodové odlesky ze směrového světla.
-- Jamka: prohlubeň (prstenec + tmavší disk) v barvě kuličky. Propadlo: černý disk s fialovým prstencem a jemným vírem (rotace textury 4 s/otáčka).
+- Kostka: zaoblená skleněná kostka nad nízkým kulatým podstavcem (poloměr 0,42 velikosti kostky, výška 0,3 pole, horní plocha 0,72 pole pod podlahou, tedy pod kuličkami na podlaze), na podstavci měkký stín (radiální gradient, opacity 0,22). Podstavec se nehýbe, kreslí se první a nezapisuje hloubku, takže překlápějící se kostku nikdy nezakryje.
+- Kuličky: koule poloměr 0,32 pole, `MeshPhysicalMaterial` roughness 0,25, metalness 0,1, clearcoat 1 (roughness 0,08) a vlastní světlo ve své barvě 0,18, aby byla kulička jasná i ve stínu.
+- Jamka: prohlubeň (prstenec tloušťky 0,06 pole + tmavší disk) v barvě kuličky. Propadlo: černý disk s fialovým prstencem a jemným vírem (rotace textury 4 s/otáčka).
 - Světla: `HemisphereLight` (nebe `#FFFFFF`, zem `#B8C4D6`, 1,2) a `DirectionalLight` (`#FFFFFF`, 1,6) z (3, 5, 4). Bez stínů ze světla.
 - Bližší stěny jsou vidět přímo, vzdálenější skrz sklo. Hlavní stav hry leží po každém tahu na podlaze, tedy na spodní stěně, která je od kamery nejdál. Proto platí tato pravidla vykreslení (povinná už v P):
-  - **Podlaha** (stěna s normálou `g`) má jemný podklad `#2E7CF6` s opacity 0,10. Při překlopení se podklad prolne na novou podlahu za 240 ms.
+  - **Podlaha** (stěna s normálou `g`) má podklad z dlaždic po polích (§9.1) s opacity 0,30. Při překlopení se podklad prolne na novou podlahu za 240 ms.
   - **Strop** (stěna s normálou `−g`): trubičky mají opacity 0,4, protože se kříží přes pohled na podlahu.
   - **Kuličky, jamky a propadla** se kreslí až po skle (`renderOrder` vyšší než sklo, `depthTest` zapnutý vůči tělesu bez skla) a mají tenký světlý obrys (`#FFFFFF`, 0,04 pole). Nikdy je nezakryje trubička ani sklo.
   - Kuličky na vzdálenějších stěnách zůstávají plně barevné. Jediná hloubková nápověda je velikost v perspektivě.
 
 ### 9.4 Kamera a rozvržení
 - Perspektivní kamera, zorné pole 30°, dívá se na střed tělesa ze směru, který je od osy `+z` otočený o 30° doprava a o 28° nahoru. Průměr opsané koule tělesa na obrazovce = `min(0,70 · kratší strana, kratší strana − 2 · (56 + 16 + 8))` CSS px, kde „kratší strana“ je kratší strana plochy pro těleso (definice na konci odstavce); 56 px je šipka, 16 px odstup a 8 px okraj. Na 320 × 480 vyjde 160 px. Při změně velikosti se přepočítá, nic se neořízne. Plocha pro těleso je herní plocha bez pruhu HUD a tlačítek (na výšku výška − 2 × 64 px, na šířku šířka − 72 px).
-- Na výšku: HUD nahoře (číslo úrovně, tahy a hranice hvězd), těleso uprostřed se 4 šipkami, dole tlačítka Undo, Restart, (F) Hint.
-- Na šířku: těleso uprostřed, HUD vlevo nahoře, tlačítka v pravém sloupci.
+- HUD: postup „Level n/6“ / „Úroveň n/6“ se třemi hvězdami, které ukazují, kolik hvězd by výhra dala s dosavadními tahy (§7), pod ním `Moves: t · ★★★ L`. Cíl úrovně: kapsle s kuličkou každé barvy úrovně (barva + znak z §9.1); kulička, která zapadla, se v kapsli změní na fajfku ve své barvě. Kulička se počítá jako zapadlá až ve chvíli, kdy ji animace do jamky dovede. Čtečka čte „Stars: n“ a „Marbles in their holes: x of y“.
+- Tlačítka hry jsou jen ikonová, kulatá, s `aria-label` a plochou aspoň 48 × 48 px (šipky 56 px).
+- Na výšku: HUD nahoře (vlevo postup a tahy vedle pauzy, vpravo kapsle cíle), těleso uprostřed se 4 šipkami, dole tlačítka Undo, Restart, (F) Hint.
+- Na šířku: těleso uprostřed, HUD vlevo nahoře (pod pauzou postup a tahy, pod nimi kapsle cíle), tlačítka v pravém sloupci.
 - Nejmenší podporované rozlišení: 320 × 480 CSS px (na výšku) a 480 × 320 (na šířku).
 
 ```
@@ -321,7 +328,7 @@ Na výšku (390×844)               Na šířku (844×390)
 Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, denní odměna, výsledek, chyba, načítání). Mění jen obsah a vzhled podle §9. Každé okno má křížek a cestu na titulní obrazovku (šablona).
 
 - **Načítání:** pozadí, logo, tenký pruh postupu. Do 2 s na 4G (§14).
-- **Titulní obrazovka.** Fáze P: titulka šablony beze změny, jen název hry a barvy z §9.1. Fáze F (vyžaduje slot ve shellu šablony, seznam změn v §14):
+- **Titulní obrazovka.** Fáze P (WP4): titulka šablony (název, velké Play, ikonová tlačítka Levels a nastavení, mince) a za ní scéna hry přes `GameDefinition.createTitleScene` (spec R7 šablony): skleněná kostka úrovně 6 na podstavci se každých 1,6 s překlopí podle řešení úrovně, po výhře chvíli počká a objeví se znovu od začátku. Na šířku stojí vlevo od sloupce titulu, na výšku nad názvem; když by vyšla menší než poloměr 40 px, nekreslí se. Při `prefers-reduced-motion` stojí v počátečním stavu. Obal pro portál: `docs/design/cover/` (16:9, 2:3, 1:1). Fáze F (logo, pořadí a velikosti prvků vyžadují slot ve shellu šablony, seznam změn v §14):
   - Logo: „MARBLE“ nad „TURN“, systémové písmo tloušťky 800, `#1D2433`, řádek „TURN“ pootočený o −6°. Za „TURN“ leží červená kulička `#FF4D5E` velikosti verzálky, která se každé 4 s odkutálí o 12 px doprava a vrátí (600 ms, `easeInOutSine`).
   - Pohyb: za logem ve smyčce scéna ze hry. Skleněná kostka s 2 kuličkami se každých 1,6 s překlopí (pevný scénář: všech 9 tahů řešení úrovně 6 prototypu, kuličky zapadnou v 8. a 9. tahu, pak reset prolnutím 400 ms). Ze scény je poznat „překlopím, kuličky jedou“.
   - Hlavní tlačítko „Play“ / „Hrát“ (při uloženém postupu „Continue“ / „Pokračovat“), 64 px vysoké, `#1A62D6`. Menší „Levels“ a ikona nastavení.
