@@ -79,7 +79,7 @@ Styl kódu podle Parcel Pull: bez středníků, jednoduché uvozovky, 2 mezery, 
 - Šablona do herního hostu nic nevkládá a nečte ho.
 - Texty hráči jen z `src/i18n`, nikdy natvrdo v kódu. Obě jazykové verze mají stejné klíče.
 - Testovací háčky (`window.__gameTestPlatform` a další z `docs/plan/API.md`) jen za `import.meta.env.DEV`. Produkční build je nesmí obsahovat.
-- Háček hry `window.__marbleTest` (`MarbleTestHook` v `src/marble/index.ts`): jen v dev buildu, nastaví ho `create` a smaže `destroy`. E2E (`e2e/marble.spec.ts`) z něj čte `idle()` (neběží animace ani nečeká tah), `state()` (stav pokusu podle pravidel) a `drawCalls()` (draw cally posledního snímku). Hru jím nic neřídí; úroveň otevírá `__gameTestControl`.
+- Háček hry `window.__marbleTest` (`MarbleTestHook` v `src/marble/index.ts`): jen v dev buildu, nastaví ho `create` a smaže `destroy`. E2E (`e2e/marble.spec.ts`) z něj čte `idle()` (neběží animace ani nečeká tah), `remainingMs()` (zbývající čas běžící animace podle herních hodin), `state()` (stav pokusu podle pravidel) a `drawCalls()` (draw cally posledního snímku). Hru jím nic neřídí; úroveň otevírá `__gameTestControl`.
 - `sounds.html` a `src/dev/` jen v dev serveru.
 
 ## Diffy pro review

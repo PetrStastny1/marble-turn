@@ -18,6 +18,8 @@ import { createScene } from './render/scene.ts'
 
 /** A tip asked for this close to the end of the running animation waits for it instead of being dropped (§4). */
 const queueWindowMs = 150
+/** A stalled frame (busy device, background tab) slows an animation down instead of skipping part of it. */
+const longestFrameMs = 50
 /** Pause before each move while the stored solution plays itself, so a viewer can follow it. */
 const playbackPauseMs = 450
 
@@ -25,6 +27,8 @@ const playbackPauseMs = 450
 export interface MarbleTestHook {
   /** No animation runs and no move waits: input now starts a tip at once. */
   idle(): boolean
+  /** Time left of the running animation in ms, as the game's clock counts it; 0 when none runs. */
+  remainingMs(): number
   /** The state of the attempt, as the rules see it. */
   state(): State | undefined
   /** Draw calls of the last rendered frame. */
@@ -185,7 +189,7 @@ export const marbleGame: GameDefinition<null> = {
 
     function tick(time: number) {
       frame = undefined
-      const delta = lastFrameTime === undefined ? 0 : time - lastFrameTime
+      const delta = lastFrameTime === undefined ? 0 : Math.min(time - lastFrameTime, longestFrameMs)
       lastFrameTime = time
       if (running) {
         const active = running
@@ -249,6 +253,7 @@ export const marbleGame: GameDefinition<null> = {
     if (import.meta.env.DEV) {
       window.__marbleTest = {
         idle: () => !running && queued === undefined,
+        remainingMs: () => (running ? running.motion.duration - running.elapsed : 0),
         state: () => current?.attempt.state,
         drawCalls: () => scene.drawCalls(),
       }

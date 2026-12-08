@@ -123,29 +123,77 @@ test('level 3 is won with the arrows on the screen', async ({ page }) => {
   await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
 })
 
-test('three quick swipes make at most two tips', async ({ page }) => {
+/**
+ * Swipes right by 60 px from `from`, each pressed, moved and released at once, all inside one task of the page, so
+ * no frame of the game passes between them. With `inQueueWindow` they start in the first frame in which the running
+ * animation has at most 120 ms left by the game's own clock, inside the 150 ms queue window.
+ */
+function swipesInPage(page: Page, count: number, from: { x: number; y: number }, inQueueWindow = false) {
+  return page.locator('.marble-game').evaluate(
+    (area, { count, from, inQueueWindow }) =>
+      new Promise<void>((done) => {
+        const swipe = () => {
+          const event = (type: string, x: number) =>
+            new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientX: x, clientY: from.y })
+          area.dispatchEvent(event('pointerdown', from.x))
+          area.dispatchEvent(event('pointermove', from.x + 60))
+          area.dispatchEvent(event('pointerup', from.x + 60))
+        }
+        const all = () => {
+          for (let index = 0; index < count; index++) swipe()
+          done()
+        }
+        if (!inQueueWindow) return all()
+        const wait = () => {
+          const left = window.__marbleTest!.remainingMs()
+          if (left > 0 && left <= 120) all()
+          else requestAnimationFrame(wait)
+        }
+        requestAnimationFrame(wait)
+      }),
+    { count, from, inQueueWindow },
+  )
+}
+
+async function movesMade(page: Page) {
+  await idle(page)
+  return Number(/Moves: (\d+)/.exec((await movesText(page).textContent()) ?? '')?.[1])
+}
+
+test('three quick swipes make at most two tips: during the animation they are dropped', async ({ page }) => {
+  await openLevel(page, 2)
+  await swipesInPage(page, 3, await bodyCentre(page))
+  expect(await movesMade(page)).toBe(1)
+  expect(await state(page)).toEqual(stateAfter(2, ['right']))
+})
+
+test('three quick swipes make at most two tips: in the queue window one waits, the next is dropped', async ({ page }) => {
   await openLevel(page, 2)
   const from = await bodyCentre(page)
-  // Back to back in one step each: headless Chromium spends a frame on every mouse event, and all three swipes have to
-  // land within the first tip's animation.
-  for (let swipe = 0; swipe < 3; swipe++) await mouseSwipe(page, 60, 0, { steps: 1, from })
-  await idle(page)
-  const made = Number(/Moves: (\d+)/.exec((await movesText(page).textContent()) ?? '')?.[1])
-  expect(made).toBeGreaterThanOrEqual(1)
-  expect(made).toBeLessThanOrEqual(2)
-  expect(await state(page)).toEqual(stateAfter(2, Array.from({ length: made }, () => 'right' as const)))
+  await swipesInPage(page, 1, from)
+  await swipesInPage(page, 2, from, true)
+  expect(await movesMade(page)).toBe(2)
+  expect(await state(page)).toEqual(stateAfter(2, ['right', 'right']))
 })
 
 test('a tip asked for in the last 150 ms of an animation plays right after it', async ({ page }) => {
   await openLevel(page, 2)
-  // The first tip of level 2 rolls the marble: 240 ms turn, then (cells + 1) cell times of at most 70 ms.
-  const cells = play(startAttempt(levels[1].level as Level), 'right').tip.rolls[0].path.length - 1
-  const durationMs = 240 + (cells + 1) * Math.min(70, 600 / (cells + 1))
-  await page.evaluate((askAt) => {
-    const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }))
-    press('ArrowRight')
-    setTimeout(() => press('ArrowLeft'), askAt)
-  }, durationMs - 100)
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }))
+        press('ArrowRight')
+        // The second key goes in once the game's own clock leaves at most 120 ms of the first tip.
+        const wait = () => {
+          const left = window.__marbleTest!.remainingMs()
+          if (left > 0 && left <= 120) {
+            press('ArrowLeft')
+            done()
+          } else requestAnimationFrame(wait)
+        }
+        requestAnimationFrame(wait)
+      }),
+  )
   await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
 })
 
