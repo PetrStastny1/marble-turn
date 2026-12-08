@@ -78,6 +78,20 @@ export interface GameInstance {
   playSolution?(): Promise<void>
 }
 
+/**
+ * An animated scene on the title screen, behind the title and its buttons. The game draws into the host (DOM, canvas or
+ * WebGL) and keeps it light and calm: the title text lies on it. It lives as long as the page; the template never
+ * destroys it.
+ */
+export interface TitleScene {
+  /** The host changed size or pixel ratio. Called once after `createTitleScene`, before the first `resume`. */
+  resize(viewport: Viewport): void
+  /** Starts or continues the animation; called whenever the title screen becomes visible. */
+  resume(): void
+  /** Stops all animation frames and timers; called whenever the title screen is not visible. Draws nothing more. */
+  pause(): void
+}
+
 export interface GameDefinition<GameData> {
   /** Number of levels the level select shows. */
   readonly levelCount: number
@@ -89,6 +103,14 @@ export interface GameDefinition<GameData> {
   readonly storage: GameDataCodec<GameData>
   /** `host` is empty, attached to the document and already has its size. */
   create(host: HTMLElement, services: GameServices<GameData>): GameInstance
+  /**
+   * Optional: draws the title screen's scene. Called once, the first time the title screen shows (after the screen is shown and usable; when it throws, the error
+   * propagates from the title's `show`, the screen stays usable and the next show tries again), with an empty host
+   * that fills the screen behind the title. Without it the title shows the backdrop pictures. With
+   * `prefers-reduced-motion` the template still resumes the scene: the game reads `prefersReducedMotion` and draws a
+   * still picture instead of moving.
+   */
+  createTitleScene?(host: HTMLElement, services: Pick<GameServices<GameData>, 'prefersReducedMotion'>): TitleScene
 }
 
 /**

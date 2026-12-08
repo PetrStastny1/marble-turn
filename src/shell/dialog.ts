@@ -1,7 +1,7 @@
 // The shell's windows (pause, settings, result, daily reward, start error): one modal panel over the screen. Its
 // content is built by a function, so a language change can build it again in place.
 
-import { icon } from './icons.ts'
+import { icon, type IconName } from './icons.ts'
 import { keyboardInUse } from './inputMode.ts'
 
 export interface WindowContent {
@@ -9,7 +9,7 @@ export interface WindowContent {
   body?: readonly Node[]
   /** Buttons in a column, the main one first. */
   actions?: readonly HTMLButtonElement[]
-  /** Closes the window from its close button or Esc. Absent for a window the player has to answer. */
+  /** Closes the window from its close button, Esc or a click outside it. Absent for a window the player has to answer. */
   dismiss?: () => void
 }
 
@@ -25,11 +25,13 @@ export interface Modal {
   dismiss(): boolean
 }
 
-export function actionButton(label: string, run: () => void, primary = false): HTMLButtonElement {
+/** A text button; the optional icon stands before the label. */
+export function actionButton(label: string, run: () => void, primary = false, iconName?: IconName): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = primary ? 'action primary' : 'action'
-  button.textContent = label
+  if (iconName) button.append(icon(iconName))
+  button.append(label)
   button.addEventListener('click', run)
   return button
 }
@@ -51,6 +53,15 @@ export function createModal(options: ModalOptions): Modal {
   sheet.setAttribute('aria-labelledby', 'window-title')
   sheet.tabIndex = -1
   element.append(sheet)
+  // A click on the dimmed area around the window, not inside it; a drag that starts inside
+  // the window and ends outside it is not a click outside.
+  let pressedOutside = false
+  element.addEventListener('pointerdown', (event) => {
+    pressedOutside = event.target === element
+  })
+  element.addEventListener('click', (event) => {
+    if (event.target === element && pressedOutside) content?.dismiss?.()
+  })
 
   let build: (() => WindowContent) | undefined
   let content: WindowContent | undefined

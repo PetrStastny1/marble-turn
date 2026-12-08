@@ -23,6 +23,33 @@ test('Play on the title screen opens the first level without a win', async ({ pa
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
+test("the game's title scene runs only while the title screen is visible, and Play stays the largest control", async ({ page }) => {
+  await openShell(page, returning)
+  await expect(page.locator('.title-scene[data-scene="test"]')).toHaveCount(1)
+  await expect.poll(() => testGameCalls(page)).toEqual(expect.arrayContaining(['titleScene.create', 'titleScene.resize true', 'titleScene.resume']))
+  const play = await page.getByRole('button', { name: 'Play' }).boundingBox()
+  const levels = await page.getByRole('button', { name: 'Levels' }).boundingBox()
+  const settings = await page.getByRole('button', { name: 'Settings' }).boundingBox()
+  expect(play && levels && settings && play.width * play.height > 4 * Math.max(levels.width * levels.height, settings.width * settings.height)).toBe(true)
+  await page.getByRole('button', { name: 'Play' }).click()
+  await expect.poll(() => testGameCalls(page)).toContain('titleScene.pause')
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Levels' }).click()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect.poll(async () => (await testGameCalls(page)).filter((call) => call === 'titleScene.resume').length).toBe(2)
+})
+
+test('on a short landscape phone Play, Levels and Settings stay inside the window', async ({ page }) => {
+  for (const size of [{ width: 568, height: 320 }, { width: 740, height: 360 }]) {
+    await page.setViewportSize(size)
+    await openShell(page, returning)
+    for (const name of ['Play', 'Levels', 'Settings']) {
+      const box = await page.getByRole('button', { name }).boundingBox()
+      expect(box && box.y >= 0 && box.y + box.height <= size.height && box.x >= 0 && box.x + box.width <= size.width, `${name} at ${size.width}x${size.height}`).toBe(true)
+    }
+  }
+})
+
 test('settings switch the sound and vibration and change the language at once', async ({ page }) => {
   await openShell(page, returning)
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -143,13 +170,30 @@ test.describe('daily reward', () => {
     await openShell(page, { testGame: true, today: '2026-12-03', stored: { ...stored, daily: { date: '2026-12-02', day: 1 } } })
     const daily = page.getByRole('dialog', { name: 'Daily reward' })
     await expect(daily.locator('[aria-current="date"]')).toHaveAccessibleName('Day 2, Coins: 15')
-    await daily.getByRole('button', { name: 'Close' }).click()
+    await daily.getByRole('button', { name: 'Claim' }).click()
     await expect(daily).toBeHidden()
 
     await openShell(page, { testGame: true, today: '2026-12-03', stored: { ...stored, daily: { date: '2026-12-03', day: 2 } } })
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
+
+  // Closing the window must not forfeit the reward.
+  const closers = {
+    'the close button': (page: Page) => page.getByRole('dialog', { name: 'Daily reward' }).getByRole('button', { name: 'Close' }).click(),
+    Esc: (page: Page) => page.keyboard.press('Escape'),
+    'a click outside the window': (page: Page) => page.locator('.modal').click({ position: { x: 4, y: 4 } }),
+  }
+  for (const [name, close] of Object.entries(closers)) {
+    test(`closing the window with ${name} claims the reward`, async ({ page }) => {
+      await openShell(page, { testGame: true, today: '2026-12-02', stored, platform: { ads: false } })
+      await expect(page.getByRole('dialog', { name: 'Daily reward' })).toBeVisible()
+      await close(page)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByLabel('Coins: 10')).toBeVisible()
+      expect(await storedProfile(page)).toMatchObject({ coins: 10, daily: { date: '2026-12-02', day: 1 } })
+    })
+  }
 
   test('the day of the first visit shows no window', async ({ page }) => {
     await openShell(page, { testGame: true, today: '2026-12-01', stored })
