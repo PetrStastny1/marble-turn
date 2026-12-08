@@ -19,11 +19,11 @@ Datum: 2026-12-08. Ověřovací skript byl jednorázový, mimo repozitář (`mkt
 | 3 | propadlo | 1 | 6 | 1 | 4 | 1 | 18 | 1 | 2 | 0 |
 | 4 | těžká | 1 | 26 | 2 | 8 | 1 | 63 | 3 | 4 | 0 |
 | 5 | nejtěžší | 1 | 55 | 3 | 11 | 2 | 125 | 4 | 6 | 0 |
-| 6 | 2 kuličky | 2 | 43 | 1 | 10 | 1 | 1 510 | 2 | 7 | 0 |
+| 6 | 2 kuličky | 2 | 35 | 2 | 9 | 2 | 593 | 3 | 6 | 0 |
 
-Úrovně 4–6 vybral generátor z 3 000–15 000 náhodných kandidátů (hustota drážek 28–30 %), podmínky: délka, aspoň 3–4 riskantní kroky (u úrovně 6 aspoň 2), kuličky projedou aspoň 5 stěn, 0 tichých slepých stavů. U úrovně 6 navíc: aspoň 2 kroky, kdy jedna kulička zastaví o druhou, a první kulička zapadne až ve 2. polovině řešení. Úroveň 6: prošel 1 z 2 500 kandidátů (hustota 0,28, 2 propadla před prořezáním).
+Úrovně 4–6 vybral generátor z 3 000–15 000 náhodných kandidátů (hustota drážek 28–30 %), podmínky: délka, aspoň 3–4 riskantní kroky (u úrovně 6 aspoň 2), kuličky projedou aspoň 5 stěn, 0 tichých slepých stavů. U úrovně 6 navíc: aspoň 2 kroky, kdy jedna kulička zastaví o druhou, a první kulička zapadne až ve 2. polovině řešení. Úroveň 6: prošel 1 z 10 000 kandidátů (4 seedy po 2 500, hustota 0,28, 2 propadla před prořezáním).
 
-Kontrola: data v `prototype-levels.json` přepočítal druhý, nezávisle napsaný řešič přímo podle textu BRIEF §3 (formát `CellId` z §5.1). Shoda ve všech 6 úrovních: řešení vede k výhře, délka nejkratšího řešení, počet stavů i 0 tichých slepých stavů. Tato kontrola odhalila nejednoznačnost (pořadí kuliček při shodné výšce). BRIEF ji teď určuje pevně a data jsou přepočítaná.
+Kontrola: data v `prototype-levels.json` přepočítal druhý, nezávisle napsaný řešič přímo podle textu BRIEF §3 (formát `CellId` z §5.1). Shoda ve všech 6 úrovních: řešení vede k výhře, délka nejkratšího řešení, počet stavů i 0 tichých slepých stavů. Tato kontrola a kontrola kritikem odhalily problém s kuličkami ve stejné výšce, které míří do stejného rohového pole: výsledek záležel na pořadí podle barvy, což hráč nemůže odvodit. Pravidlo je teď symetrické (srážka, BRIEF §3.4 krok 4) a data jsou přepočítaná. Úrovně 1–5 se nezměnily, úroveň 6 je nová.
 
 Ověření proveditelnosti 3 kuliček: z 60 kandidátů prošel 1 (13 tahů, 63 796 stavů, 0 tichých slepých). Generátor pro 3 kuličky tedy potřebuje řádově tisíce kandidátů a rychlou reprezentaci stavu (celočíselný klíč, ne řetězce). Viz BRIEF §5.
 
@@ -73,23 +73,22 @@ Po 1. tahu leží kulička na přední stěně těsně nad propadlem. Nejpřiroz
  9. down → floor back; red +x:1,0 → -z:2,1  | other swipes: up: TRAP, left: +1, right: +1
  10. up → floor top; red -z:2,1 → -z:2,2 → +y:2,0  | other swipes: down: +2, left: +3, right: +2
  11. up → floor front; red +y:2,0 → +y:2,1 (sinks)  | other swipes: down: +2, left: +1, right: +1
- L6 {"solutionLength":10,"shortestSolutions":1,"states":1510,"deadEndShare":0.04238410596026487,"silentDead":0} risky 2 silent 0 costlySteps 7 grooves 43
- 1. left → floor left; red -z:0,1 → -x:1,0; blue -y:0,0 → -x:0,0  | other swipes: up: +2, down: +1, right: +2
- 2. left → floor top; red -x:1,0 → -x:2,0 → +y:0,0; blue -x:0,0 → -x:1,0 → -x:2,0  | other swipes: up: +2, down: +1, right: +3
- 3. left → floor right; red +y:0,0 → +y:1,0 → +y:2,0 → +x:2,0; blue -x:2,0  | other swipes: up: +1, down: TRAP, right: +2
- 4. right → floor top; red +x:2,0 → +y:2,0; blue -x:2,0 → +y:0,0  | other swipes: up: +2, down: +3, left: +2
- 5. left → floor right; red +y:2,0 → +x:2,0; blue +y:0,0 → +y:1,0 → +y:2,0  | other swipes: up: +1, down: TRAP, right: +4
- 6. down → floor front; red +x:2,0; blue +y:2,0 → +y:2,1 → +y:2,2 → +z:2,2  | other swipes: up: +2, left: +1, right: +1
- 7. down → floor left; blue +z:2,2 → +z:1,2; red +x:2,0  | other swipes: up: +2, left: +1, right: +3
- 8. right → floor top; red +x:2,0 → +y:2,0; blue +z:1,2 → +y:1,2 (sinks)  | other swipes: up: +1, down: +3, left: +2
- 9. up → floor front; red +y:2,0 → +y:2,1 → +y:2,2 → +z:2,2  | other swipes: down: +2, left: +4, right: +2
- 10. right → floor right; red +z:2,2 → +x:2,2 (sinks)  | other swipes: up: +1, down: +2, left: +2
+ L6 {"solutionLength":9,"shortestSolutions":2,"states":593,"deadEndShare":0.03709949409780777,"silentDead":0} risky 3 silent 0 costlySteps 6 grooves 35
+ 1. right → floor right; blue +y:0,1 → +y:1,1 → +y:2,1; red -y:0,2 → -y:1,2 → -y:2,2 → +x:0,2  | other swipes: up: TRAP, down: +1, left: +2
+ 2. down → floor front; red +x:0,2 → +z:2,0; blue +y:2,1 → +y:2,2 → +z:2,2  | other swipes: up: +2, left: +1, right: +1
+ 3. down → floor left; blue +z:2,2 → +z:1,2 → +z:0,2; red +z:2,0  | other swipes: up: +2, left: +2, right: +2
+ 4. left → floor bottom; red +z:2,0 → -y:2,2; blue +z:0,2 → +z:0,1 → +z:0,0 → -y:0,2  | other swipes: up: +1, down: +1, right: +2
+ 5. right → floor left; blue -y:0,2; red -y:2,2 → -y:1,2  | other swipes: up: +2, down: TRAP, left: +4
+ 6. up → floor front; blue -y:0,2 → +z:0,0; red -y:1,2 → +z:1,0  | other swipes: down: TRAP, left: +1, right: +1
+ 7. down → floor left; blue +z:0,0 → -x:0,2; red +z:1,0 → +z:0,0  | other swipes: up: +2, left: +2, right: +4
+ 8. down → floor back; blue -x:0,2 → -x:0,1 (sinks); red +z:0,0  | other swipes: up: +1, left: +5, right: +0
+ 9. right → floor top; red +z:0,0 → +z:0,1 (sinks)  | other swipes: up: +2, down: +4, left: +2
 ```
 
 ### Co z průchodu plyne
 - **Úroveň 4 (těžká):** 8 tahů s jediným nejkratším řešením. Ve 3 z 8 kroků vede jeden ze tří zbývajících tahů do propadla. Klíčový moment je krok 3: kulička leží na přední stěně, nabízí se „k sobě“, ale ten ji pošle do propadla `+z:1,2`. Správně je doleva, aby kulička udělala jen krok o jedno pole a zachytila se. Hráč musí číst, která drážka na podlaze vede kam.
 - **Úroveň 5 (nejtěžší):** 11 tahů, 3 propadla. V prvních dvou krocích vedou 2 ze 3 jiných tahů do propadla. Prvním tahem se kulička nepohne, jen se připraví směr gravitace. To je hlavní „aha“: někdy je správný tah ten, který „nic neudělá“.
-- **Úroveň 6 (2 kuličky):** 10 tahů, jediné nejkratší řešení. Modrá dvakrát zastaví o červenou (kroky 2 a 5), červená tedy slouží jako zarážka. Modrá zapadne v kroku 8, červená až posledním tahem. Ve 2 krocích vede „k sobě“ do propadla a v 7 krocích stojí chybný tah ≥ 2 tahy navíc.
+- **Úroveň 6 (2 kuličky):** 9 tahů, 2 nejkratší řešení. Červená dvakrát zastaví o modrou (kroky 5 a 7), modrá tedy slouží jako zarážka. Modrá zapadne v kroku 8, červená až posledním tahem. Ve 3 krocích vede jiný tah do propadla a v 6 krocích stojí chybný tah ≥ 2 tahy navíc.
 - Mechanika dává zajímavá rozhodnutí od úrovně 3. Nejde vyřešit náhodným klikáním bez rizika, protože propadla jsou na místech, kam vede nejpřirozenější tah. Mechanika projde krokem 5 skillu.
 
 ## Rizika, která papír neověří

@@ -21,6 +21,8 @@ Omezení: portály nemají veřejné vyhledávání ani počty hraní (CrazyGame
 
 Další nalezené, vzdálenější: Rolling In Gears (CrazyGames, kulička a ozubená kola), 3D Maze Control a RollMaze (crazygamesonline.com, jiný web než CrazyGames), Maze Rotate (toytheater.com, 2D otáčení bludiště), Rotate (Poki i CrazyGames, plošinovka s otáčením světa), Tilt Maze 3D, A Maze 3D, Twist Maze 3D (iOS, náklon telefonu). Zdroje: výsledky vyhledávání 8. 12. 2026 ([Poki Rotate](https://poki.com/en/g/rotate), [Maze Rotate](https://gamepix.com/play/maze-rotate), [3D Maze: Tilt Puzzle](https://apps.apple.com/us/app/-/id1471955173)).
 
+Starší předloha samotné mechaniky je stolní hra **ThinkFun Tilt** a 2D „tilt“ hádanky: několik barevných kamenů na desce, náklon pošle všechny na doraz, každý má jít do své díry [O: [JayIsGames – Tilt](https://jayisgames.com/review/tilt.php), [Wolfram Tilt Puzzle](https://demonstrations.wolfram.com/TiltPuzzle/)]. Marble Turn přináší hlavně přenos na 3D těleso s přechodem přes hrany a 6 směry gravitace. Proto má být na portálovém náhledu úroveň, kde jsou kuličky aspoň na 2 stěnách a drážka vede přes hranu.
+
 Fyzická předloha žánru je **Perplexus** (Spin Master): kulička v průhledné kouli, hráč koulí otáčí a vede kuličku po dráze. Oficiální webová verze neexistuje, jen komunitní projekt z roku 2016 [O: [Wikipedia/Wikiwand](https://wikiwand.com/en/articles/Perplexus), [html5gamedevs](https://www.html5gamedevs.com/topic/26697-perplexus-shadow-open-webgl-project/)].
 
 ### Co z toho plyne [E]
