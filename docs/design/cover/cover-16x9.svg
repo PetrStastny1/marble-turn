@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <title>Marble Turn</title>
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe9ff"/><stop offset="1" stop-color="#f6ecfb"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="m-red" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ff98a2"/><stop offset="0.55" stop-color="#ff4d5e"/><stop offset="1" stop-color="#c81e35"/></radialGradient>
+    <radialGradient id="m-blue" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#8fbaff"/><stop offset="0.55" stop-color="#2e7cf6"/><stop offset="1" stop-color="#1450b4"/></radialGradient>
+    <radialGradient id="m-yellow" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffe9a0"/><stop offset="0.55" stop-color="#ffc21a"/><stop offset="1" stop-color="#d99400"/></radialGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3350"/><stop offset="1" stop-color="#1d2433"/></linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <ellipse cx="640" cy="540" rx="676" ry="611" fill="url(#glow)"/>
+  <circle cx="1201" cy="71" r="7" fill="#6b4eff" opacity="0.22"/>
+  <circle cx="450" cy="1075" r="11" fill="#21b07a" opacity="0.22"/>
+  <circle cx="1227" cy="163" r="12" fill="#21b07a" opacity="0.22"/>
+  <circle cx="29" cy="839" r="8" fill="#21b07a" opacity="0.22"/>
+  <rect x="1489" y="880" width="18" height="18" rx="5" fill="#21b07a" opacity="0.22" transform="rotate(79 1498 889)"/>
+  <circle cx="1371" cy="995" r="10" fill="#21b07a" opacity="0.22"/>
+  <circle cx="1796" cy="949" r="8" fill="#2e7cf6" opacity="0.22"/>
+  <rect x="1485" y="913" width="21" height="21" rx="6" fill="#6b4eff" opacity="0.22" transform="rotate(48 1496 924)"/>
+  <rect x="43" y="290" width="24" height="24" rx="7" fill="#2e7cf6" opacity="0.22" transform="rotate(29 55 302)"/>
+  <circle cx="1215" cy="1067" r="9" fill="#ff4d5e" opacity="0.22"/>
+  <circle cx="1640" cy="1069" r="8" fill="#ff4d5e" opacity="0.22"/>
+  <rect x="1469" y="935" width="15" height="15" rx="4" fill="#21b07a" opacity="0.22" transform="rotate(34 1476 943)"/>
+  <rect x="446" y="32" width="14" height="14" rx="4" fill="#ff4d5e" opacity="0.22" transform="rotate(3 453 39)"/>
+  <circle cx="1172" cy="169" r="7" fill="#ffc21a" opacity="0.22"/>
+  <rect x="1831" y="958" width="20" height="20" rx="6" fill="#6b4eff" opacity="0.22" transform="rotate(35 1841 968)"/>
+  <circle cx="1664" cy="735" r="8" fill="#21b07a" opacity="0.22"/>
+  <rect x="1203" y="758" width="29" height="29" rx="8" fill="#6b4eff" opacity="0.22" transform="rotate(47 1218 773)"/>
+  <circle cx="1053" cy="12" r="10" fill="#21b07a" opacity="0.22"/>
+  <circle cx="1132" cy="1031" r="7" fill="#ffc21a" opacity="0.22"/>
+  <rect x="39" y="602" width="26" height="26" rx="7" fill="#ffc21a" opacity="0.22" transform="rotate(59 52 615)"/>
+  <circle cx="1822" cy="729" r="9" fill="#2e7cf6" opacity="0.22"/>
+  <circle cx="1425" cy="235" r="12" fill="#ffc21a" opacity="0.22"/>
+  <g transform="translate(640 488) scale(1.3)">
+    <ellipse cx="0.0" cy="246.0" rx="300" ry="96" fill="#ffc9d4"/>
+    <ellipse cx="0.0" cy="220.0" rx="290" ry="90" fill="#ffffff"/>
+    <ellipse cx="0.0" cy="220.0" rx="220" ry="62" fill="#3a3f7a" opacity="0.12"/>
+    <polygon points="-259.8,150.0 0.0,300.0 0.0,-0.0 -259.8,-150.0" fill="#ffffff" fill-opacity="0.38"/>
+    <polygon points="259.8,150.0 0.0,300.0 0.0,-0.0 259.8,-150.0" fill="#eef2ff" fill-opacity="0.45"/>
+    <polygon points="0.0,-300.0 259.8,-150.0 0.0,-0.0 -259.8,-150.0" fill="#ffffff" fill-opacity="0.55"/>
+    <polygon points="-259.8,150.0 0.0,300.0 259.8,150.0 0.0,150.0" fill="#5b8cff" fill-opacity="0.18"/>
+    <path d="M44.2 -274.5 L-171.5 -150.0 L0.0 -51.0" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M85.7 -199.5 L0.0 -150.0" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M215.6 -73.5 L44.2 25.5 L44.2 223.5" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M215.6 25.5 L129.9 75.0" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M-215.6 124.5 L-215.6 -73.5 L-129.9 -24.0" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><path d="M-129.9 75.0 L-44.2 124.5 L-44.2 223.5" fill="none" stroke="#8ea6ec" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M44.2 -274.5 L-171.5 -150.0 L0.0 -51.0" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/><path d="M85.7 -199.5 L0.0 -150.0" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/><path d="M215.6 -73.5 L44.2 25.5 L44.2 223.5" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/><path d="M215.6 25.5 L129.9 75.0" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/><path d="M-215.6 124.5 L-215.6 -73.5 L-129.9 -24.0" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/><path d="M-129.9 75.0 L-44.2 124.5 L-44.2 223.5" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -5)"/>
+    <g transform="rotate(-60 44.2 223.5)"><ellipse cx="44.2" cy="223.5" rx="42" ry="28" fill="#ffffff"/><ellipse cx="44.2" cy="223.5" rx="34" ry="22" fill="#ffc21a"/><ellipse cx="44.2" cy="226.5" rx="21.1" ry="12.1" fill="#000000" opacity="0.22"/></g>
+    <g transform="rotate(0 0.0 -51.0)"><ellipse cx="0.0" cy="-51.0" rx="48" ry="30" fill="#ffffff"/><ellipse cx="0.0" cy="-51.0" rx="40" ry="24" fill="#ff4d5e"/><ellipse cx="0.0" cy="-48.0" rx="24.8" ry="13.2" fill="#000000" opacity="0.22"/></g>
+    <polygon points="-259.8,150.0 0.0,300.0 0.0,-0.0 -259.8,-150.0" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/>
+    <polygon points="259.8,150.0 0.0,300.0 0.0,-0.0 259.8,-150.0" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/>
+    <polygon points="0.0,-300.0 259.8,-150.0 0.0,-0.0 -259.8,-150.0" fill="none" stroke="#ffffff" stroke-width="9" stroke-linejoin="round"/>
+    <clipPath id="clip-red"><circle cx="-59.8" cy="-214.5" r="46"/></clipPath>
+    <circle cx="-59.8" cy="-214.5" r="53" fill="#ffffff"/>
+    <circle cx="-59.8" cy="-214.5" r="46" fill="url(#m-red)"/>
+    <ellipse cx="-75.9" cy="-232.9" rx="14.7" ry="9.2" fill="#ffffff" opacity="0.8" transform="rotate(-30 -75.9 -232.9)"/>
+    <clipPath id="clip-blue"><circle cx="-215.6" cy="-4.5" r="46"/></clipPath>
+    <circle cx="-215.6" cy="-4.5" r="53" fill="#ffffff"/>
+    <circle cx="-215.6" cy="-4.5" r="46" fill="url(#m-blue)"/><rect x="-259.3" y="-11.9" width="87.4" height="14.7" fill="#9cc3ff" clip-path="url(#clip-blue)"/>
+    <ellipse cx="-231.7" cy="-22.9" rx="14.7" ry="9.2" fill="#ffffff" opacity="0.8" transform="rotate(-30 -231.7 -22.9)"/>
+    <clipPath id="clip-yellow"><circle cx="129.9" cy="75.0" r="46"/></clipPath>
+    <circle cx="129.9" cy="75.0" r="53" fill="#ffffff"/>
+    <circle cx="129.9" cy="75.0" r="46" fill="url(#m-yellow)"/><circle cx="110.6" cy="77.3" r="8.3" fill="#fff1b8"/><circle cx="149.2" cy="77.3" r="8.3" fill="#fff1b8"/>
+    <ellipse cx="113.8" cy="56.6" rx="14.7" ry="9.2" fill="#ffffff" opacity="0.8" transform="rotate(-30 113.8 56.6)"/>
+  </g>
+  <text x="1460" y="470" font-size="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="800" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="29" stroke-linejoin="round" fill="url(#ink)" letter-spacing="4">MARBLE</text>
+  <text x="1460" y="646" font-size="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="800" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="29" stroke-linejoin="round" fill="url(#ink)" letter-spacing="4" transform="rotate(-6 1460 646)">TURN</text>
+</svg>
