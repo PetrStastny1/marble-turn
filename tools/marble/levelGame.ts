@@ -8,7 +8,7 @@ import { colors, puzzle, readLevel } from '../../src/marble/logic/rules.ts'
 import type { Color, Level, State } from '../../src/marble/logic/rules.ts'
 
 /** Elements in the order the campaign introduces them (BRIEF §5.1, §5.3). */
-export const elementOrder = ['trap', 'marble2', 'oneWay', 'brake', 'prism', 'switch', 'cube4', 'lshape', 'marble3'] as const
+const elementOrder = ['trap', 'marble2', 'oneWay', 'brake', 'prism', 'switch', 'cube4', 'lshape', 'marble3'] as const
 
 function elements(level: Level): string[] {
   const marbles = Object.keys(level.marbles).length

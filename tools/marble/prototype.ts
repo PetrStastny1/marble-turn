@@ -19,7 +19,7 @@ export interface PrototypeLevel {
   metrics: { solutionLength: number; shortestSolutions: number; states: number; deadEndShare: number }
 }
 
-export const prototypeFile = new URL('../../docs/game/prototype-levels.json', import.meta.url)
+const prototypeFile = new URL('../../docs/game/prototype-levels.json', import.meta.url)
 export const deliveredFile = new URL('../../src/marble/levels/levels.json', import.meta.url)
 export const maxStates = 500_000
 
