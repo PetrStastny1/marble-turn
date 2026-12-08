@@ -25,7 +25,7 @@ async function openLevel(page: Page, number: number) {
   await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined && window.__marbleTest !== undefined)).toBe(true)
   await page.evaluate((level) => window.__gameTestControl!.openLevel(level), number)
   await expect(page.locator('.marble-level')).toHaveText(`Level ${number}/${levels.length}`)
-  // The body appears first (BRIEF §8, start of a level); input during that animation is not taken.
+  // The body appears first (BRIEF §8, start of a level); before its last 150 ms a key is dropped.
   await idle(page)
 }
 
@@ -579,4 +579,67 @@ test.describe('the title scene', () => {
       expect(await titleScene(page)).toEqual({ tips: 0, frames: 0 })
     })
   })
+})
+
+/**
+ * In one task of the page: presses `first` (keys by `code`, anything else is the aria-label of a HUD button), then
+ * waits until the game's own clock leaves at most 120 ms of the animation it started and presses `inWindow` in order.
+ * `first` may be omitted when an animation already runs.
+ */
+function pressInQueueWindow(page: Page, first: string | undefined, inWindow: readonly string[]) {
+  return page.evaluate(
+    ({ first, inWindow }) =>
+      new Promise<void>((done) => {
+        const press = (name: string) => {
+          if (/^(Key|Arrow)/.test(name)) window.dispatchEvent(new KeyboardEvent('keydown', { code: name, bubbles: true }))
+          else document.querySelector<HTMLButtonElement>(`.marble-hud button[aria-label="${name}"]`)!.click()
+        }
+        if (first) press(first)
+        const wait = () => {
+          const left = window.__marbleTest!.remainingMs()
+          if (left > 0 && left <= 120) {
+            inWindow.forEach(press)
+            done()
+          } else requestAnimationFrame(wait)
+        }
+        requestAnimationFrame(wait)
+      }),
+    { first, inWindow },
+  )
+}
+
+test.describe('the waiting tip (BRIEF §4)', () => {
+  test('a tip asked for at the end of Undo plays right after it, and the next key makes exactly one tip', async ({ page }) => {
+    await openLevel(page, 2)
+    await page.keyboard.press('ArrowUp')
+    await idle(page)
+    await pressInQueueWindow(page, 'KeyZ', ['ArrowLeft'])
+    await idle(page)
+    expect(await state(page)).toEqual(stateAfter(2, ['left']))
+    await expect(movesText(page)).toHaveText('Moves: 2 · ★★★ 2')
+    await page.keyboard.press('ArrowRight')
+    await idle(page)
+    expect(await state(page)).toEqual(stateAfter(2, ['left', 'right']))
+    await expect(movesText(page)).toHaveText('Moves: 3 · ★★★ 2')
+  })
+
+  test('a tip asked for at the end of the level start plays right after it', async ({ page }) => {
+    await page.goto('/')
+    await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined && window.__marbleTest !== undefined)).toBe(true)
+    await page.evaluate(() => window.__gameTestControl!.openLevel(2))
+    await pressInQueueWindow(page, undefined, ['ArrowRight'])
+    await idle(page)
+    expect(await state(page)).toEqual(stateAfter(2, ['right']))
+    await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 2')
+  })
+
+  for (const restart of ['KeyR', 'Restart']) {
+    test(`Restart (${restart === 'KeyR' ? 'key R' : 'HUD button'}) during an animation drops the waiting tip`, async ({ page }) => {
+      await openLevel(page, 2)
+      await pressInQueueWindow(page, 'ArrowRight', ['ArrowLeft', restart])
+      await idle(page)
+      expect(await state(page)).toEqual(stateAfter(2, ['right']))
+      await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 2')
+    })
+  }
 })
