@@ -1,5 +1,6 @@
-// The HUD over the scene (BRIEF §4, §7, §9.4): level number, moves with the three-star limit, Undo and Restart, and
-// the four arrows around the body. Plain DOM above the canvas; the text comes from src/i18n.
+// The HUD over the scene (BRIEF §4, §7, §9.4): level number, moves with the three-star limit, Undo and Restart, the
+// four arrows around the body and the hand that teaches the first moves (§6). Plain DOM above the canvas; the text
+// comes from src/i18n.
 
 import type { MessageKey, Translate } from '../../i18n/contract.ts'
 import { directions } from '../logic/geometry.ts'
@@ -16,6 +17,8 @@ const iconPaths = {
   down: '<path d="m6 9 6 6 6-6"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
+  pointer:
+    '<path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
 } as const
 
 function icon(name: keyof typeof iconPaths): SVGSVGElement {
@@ -47,7 +50,8 @@ export interface HudStatus {
 }
 
 export interface HudActions {
-  tip(direction: Direction): void
+  /** Whether the game took the tip (now or after the running animation). */
+  tip(direction: Direction): boolean
   undo(): void
   restart(): void
 }
@@ -56,6 +60,9 @@ export interface Hud {
   readonly element: HTMLElement
   show(status: HudStatus): void
   place(layout: BodyLayout): void
+  /** The hand swipes over the body in `direction`; `pulseArrow` also pulses the arrow of that direction. */
+  showHint(direction: Direction, pulseArrow: boolean): void
+  hideHint(): void
   /** Writes every text again in the current language. */
   applyTexts(): void
 }
@@ -88,12 +95,22 @@ export function createHud(text: Translate, actions: HudActions): Hud {
 
   const arrows = new Map(
     directions.map((direction) => {
-      const arrow = button('marble-arrow', direction, () => actions.tip(direction))
+      const arrow = button('marble-arrow', direction, () => {
+        if (actions.tip(direction)) {
+          arrow.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.92)' }, { transform: 'scale(1)' }], { duration: 80 })
+        }
+      })
       arrow.dataset.direction = direction
       return [direction, arrow] as const
     }),
   )
-  element.append(status, buttons, ...arrows.values())
+
+  // Decorative: it teaches by showing, so it has no text and stays out of the accessibility tree.
+  const hand = document.createElement('div')
+  hand.className = 'marble-hand'
+  hand.hidden = true
+  hand.append(icon('pointer'))
+  element.append(status, buttons, ...arrows.values(), hand)
 
   let current: HudStatus | undefined
   const applyTexts = () => {
@@ -122,6 +139,18 @@ export function createHud(text: Translate, actions: HudActions): Hud {
         arrow.style.left = `${layout.centreX + x * reach - arrowSize / 2}px`
         arrow.style.top = `${layout.centreY + y * reach - arrowSize / 2}px`
       }
+      hand.style.left = `${layout.centreX}px`
+      hand.style.top = `${layout.centreY}px`
+      hand.style.setProperty('--reach', `${layout.radius * 0.6}px`)
+    },
+    showHint(direction, pulseArrow) {
+      hand.dataset.direction = direction
+      hand.hidden = false
+      for (const [other, arrow] of arrows) arrow.classList.toggle('is-hinted', pulseArrow && other === direction)
+    },
+    hideHint() {
+      hand.hidden = true
+      for (const arrow of arrows.values()) arrow.classList.remove('is-hinted')
     },
     applyTexts,
   }

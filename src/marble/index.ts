@@ -2,7 +2,9 @@
 // logic/, drawn by render/. The player tips the glass cube; the attempt ends when every marble sank (won) or one fell
 // into a trap (lost), and the template shows the result.
 
+import type { Effect } from '../audio/contract.ts'
 import type { GameDefinition, GameInstance } from '../game/contract.ts'
+import type { HapticPattern } from '../haptics/contract.ts'
 import type { DeliveredLevel } from '../../tools/levels/contract.ts'
 import { canUndo, play, restart as restartAttempt, stars, startAttempt, undo as undoAttempt } from './logic/attempt.ts'
 import type { Attempt } from './logic/attempt.ts'
@@ -12,8 +14,17 @@ import type { Level, State, Tip } from './logic/rules.ts'
 import { levels } from './levels/index.ts'
 import { createHud } from './render/hud.ts'
 import { listen } from './render/input.ts'
-import { showState, tipMotion, undoMotion } from './render/motion.ts'
-import type { Motion } from './render/motion.ts'
+import {
+  holeLightMotion,
+  introMotion,
+  paceFor,
+  showState,
+  tipMotion,
+  trapFlashMotion,
+  undoMotion,
+  winMotion,
+} from './render/motion.ts'
+import type { Cue, Motion } from './render/motion.ts'
 import { createScene } from './render/scene.ts'
 
 /** A tip asked for this close to the end of the running animation waits for it instead of being dropped (§4). */
@@ -22,6 +33,19 @@ const queueWindowMs = 150
 const longestFrameMs = 50
 /** Pause before each move while the stored solution plays itself, so a viewer can follow it. */
 const playbackPauseMs = 450
+/** One turn of the swirl in a trap (BRIEF §9.3). */
+const vortexTurnMs = 4000
+
+/**
+ * Teaching without text (BRIEF §6): after this long without input the hand shows the next move of the level's
+ * solution, for its first `moves` moves, as long as the player followed it and used no Undo.
+ */
+const hints: Readonly<Record<number, { idleMs: number; moves: number; pulseArrow: boolean }>> = {
+  1: { idleMs: 1500, moves: 1, pulseArrow: true },
+  2: { idleMs: 4000, moves: 2, pulseArrow: false },
+}
+/** The level that introduces traps: they flash when it starts. */
+const trapLevel = 3
 
 /** Development builds only: what the e2e tests read from a running level (described in AGENTS.md). */
 export interface MarbleTestHook {
@@ -33,6 +57,13 @@ export interface MarbleTestHook {
   state(): State | undefined
   /** Draw calls of the last rendered frame. */
   drawCalls(): number
+  /** How long the level has waited for the player since the last action, by the game's clock. */
+  waitedMs(): number
+  /**
+   * What the game asked of the template and showed, in order: `sound <effect>`, `haptic <pattern>`, `gameplayStart`,
+   * `gameplayStop`, `trapFlash`.
+   */
+  feedback(): readonly string[]
 }
 
 declare global {
@@ -48,13 +79,16 @@ interface Play {
   attempt: Attempt
   /** The tips Undo can still play backwards, in step with `attempt.history`. */
   tips: Tip[]
-  /** The attempt reported its outcome; nothing more is played. */
+  /** The attempt reached its outcome; nothing more is played. */
   finished: boolean
 }
 
+/** A motion on the game's clock; `cue` answers its cues, `done` follows its end. */
 interface Running {
   motion: Motion
   elapsed: number
+  fired: number
+  cue(cue: Cue): void
   done(): void
 }
 
@@ -77,21 +111,63 @@ export const marbleGame: GameDefinition<null> = {
     area.append(scene.canvas)
 
     let current: Play | undefined
+    /** The animation input waits for: a tip, Undo, the start of a level or the win. */
     let running: Running | undefined
+    /** Animations input does not wait for: the light of a hole, the flash of the traps. */
+    let effects: Running[] = []
     let queued: Direction | undefined
     let playback: Playback | undefined
     let paused = false
     let frame: number | undefined
     let lastFrameTime: number | undefined
+    /** The game's clock: frames add their time, a pause adds none. */
+    let clock = 0
+    let waited = 0
+    let hintShown = false
 
-    const busy = () => running !== undefined || playback !== undefined
+    const feedback: string[] = []
+    const note = (entry: string) => {
+      if (import.meta.env.DEV) feedback.push(entry)
+    }
+    const sound = (effect: Effect) => {
+      services.sound.play(effect)
+      note(`sound ${effect}`)
+    }
+    const pulse = (pattern: HapticPattern) => {
+      services.haptics.pulse(pattern)
+      note(`haptic ${pattern}`)
+    }
+    const pace = () => paceFor(services.prefersReducedMotion())
+
+    /** The next move the hand shows, if the level teaches one now. */
+    const hintFor = (game: Play): Direction | undefined => {
+      const hint = hints[game.number]
+      const made = game.tips.length
+      if (!hint || game.finished || playback || made >= hint.moves || game.attempt.moves !== made) return undefined
+      const solution = game.delivered.solution
+      return game.tips.every((tip, index) => tip.direction === solution[index]) ? solution[made] : undefined
+    }
+    const waitingForPlayer = () => current !== undefined && !current.finished && !running && !playback
+    const hintPending = () => !hintShown && current !== undefined && hintFor(current) !== undefined
+    const swirling = () =>
+      current !== undefined && current.attempt.board.traps.size > 0 && !services.prefersReducedMotion()
+    const wantsFrames = () =>
+      running !== undefined || playback !== undefined || effects.length > 0 || swirling() || hintPending()
+
     const schedule = () => {
-      if (frame === undefined && !paused && busy()) frame = requestAnimationFrame(tick)
+      if (frame === undefined && !paused && wantsFrames()) frame = requestAnimationFrame(tick)
     }
     const stopLoop = () => {
       if (frame !== undefined) cancelAnimationFrame(frame)
       frame = undefined
       lastFrameTime = undefined
+    }
+
+    /** The player acted (or a new attempt began): the hand hides and the wait starts again. */
+    const resetWait = () => {
+      waited = 0
+      hintShown = false
+      hud.hideHint()
     }
 
     const showHud = (game: Play) =>
@@ -102,11 +178,42 @@ export const marbleGame: GameDefinition<null> = {
         canUndo: !game.finished && canUndo(game.attempt),
       })
 
-    const animate = (motion: Motion, done: () => void) => {
-      running = { motion, elapsed: 0, done }
-      motion.show(0)
+    /** Moves `entry` on by `delta` ms, shows it and answers the cues it passed. */
+    const advance = (entry: Running, delta: number) => {
+      entry.elapsed = Math.min(entry.elapsed + delta, entry.motion.duration)
+      entry.motion.show(entry.elapsed)
+      const { cues } = entry.motion
+      while (entry.fired < cues.length && cues[entry.fired].at <= entry.elapsed) entry.cue(cues[entry.fired++].cue)
+    }
+
+    const animate = (motion: Motion, handlers: Partial<Pick<Running, 'cue' | 'done'>> = {}) => {
+      running = { motion, elapsed: 0, fired: 0, cue: handlers.cue ?? answer, done: handlers.done ?? (() => {}) }
+      advance(running, 0)
       scene.render()
       schedule()
+    }
+
+    const startEffect = (motion: Motion) => {
+      const effect: Running = { motion, elapsed: 0, fired: 0, cue: answer, done: () => {} }
+      effects.push(effect)
+      advance(effect, 0)
+      schedule()
+    }
+
+    /** Sound and vibration of BRIEF §8 at the moments of a motion. */
+    function answer(cue: Cue) {
+      if (cue.kind === 'blocked') sound('blocked')
+      else if (cue.kind === 'collision') {
+        sound('blocked')
+        pulse('tap')
+      } else if (cue.kind === 'sink') {
+        sound('star')
+        pulse('success')
+        startEffect(holeLightMotion(scene, cue.color))
+      } else if (cue.kind === 'fall') {
+        sound('blocked')
+        pulse('failure')
+      } else if (cue.kind === 'trapFlash') note('trapFlash')
     }
 
     const finish = (game: Play) => {
@@ -114,25 +221,27 @@ export const marbleGame: GameDefinition<null> = {
       queued = undefined
       showHud(game)
       services.gameplayStop()
-      const outcome = outcomeOf(game.attempt.state)
-      // WP3: the win spin with confetti and the fall with the darkened scene come before the report.
-      if (outcome === 'won') {
-        services.sound.play('win')
-        services.haptics.pulse('success')
-        services.reportOutcome({
-          kind: 'won',
-          level: game.number,
-          stars: stars(game.attempt.moves, game.delivered.metrics.solutionLength),
-          score: game.attempt.moves,
-        })
-        playback?.resolve()
-      } else {
-        services.sound.play('blocked')
-        services.haptics.pulse('failure')
+      note('gameplayStop')
+      if (outcomeOf(game.attempt.state) === 'lost') {
         services.reportOutcome({ kind: 'lost', level: game.number })
         playback?.reject(new Error('The solution playback lost the level'))
+        playback = undefined
+        return
       }
-      playback = undefined
+      sound('win')
+      pulse('success')
+      animate(winMotion(scene, game.attempt.state, pace()), {
+        cue: () => {
+          services.reportOutcome({
+            kind: 'won',
+            level: game.number,
+            stars: stars(game.attempt.moves, game.delivered.metrics.solutionLength),
+            score: game.attempt.moves,
+          })
+          playback?.resolve()
+          playback = undefined
+        },
+      })
     }
 
     const startTip = (game: Play, direction: Direction) => {
@@ -140,29 +249,33 @@ export const marbleGame: GameDefinition<null> = {
       const result = play(game.attempt, direction)
       game.attempt = result.attempt
       game.tips.push(result.tip)
+      resetWait()
       showHud(game)
-      services.sound.play('move')
-      services.haptics.pulse('tap')
-      animate(tipMotion(scene, before, result.tip), () => {
-        if (outcomeOf(game.attempt.state) !== 'playing') {
-          finish(game)
-          return
-        }
-        if (result.tip.rolls.some(({ end }) => end === 'sunk')) services.sound.play('star')
-        const waiting = queued
-        queued = undefined
-        if (waiting) startTip(game, waiting)
+      sound('move')
+      pulse('tap')
+      animate(tipMotion(scene, before, result.tip, pace()), {
+        done: () => {
+          if (outcomeOf(game.attempt.state) !== 'playing') {
+            finish(game)
+            return
+          }
+          const waiting = queued
+          queued = undefined
+          if (waiting) startTip(game, waiting)
+        },
       })
     }
 
     /** The player's tip: now, after the running animation if it ends within 150 ms, or not at all. */
-    const tip = (direction: Direction) => {
-      if (!current || current.finished || paused || playback) return
+    const tip = (direction: Direction): boolean => {
+      if (!current || current.finished || paused || playback) return false
       if (running) {
-        if (queued === undefined && running.motion.duration - running.elapsed <= queueWindowMs) queued = direction
-        return
+        if (queued !== undefined || running.motion.duration - running.elapsed > queueWindowMs) return false
+        queued = direction
+        return true
       }
       startTip(current, direction)
+      return true
     }
 
     const undo = () => {
@@ -171,9 +284,10 @@ export const marbleGame: GameDefinition<null> = {
       const after = game.attempt.state
       game.attempt = undoAttempt(game.attempt)
       const last = game.tips.pop()!
+      resetWait()
       showHud(game)
-      services.sound.play('move')
-      animate(undoMotion(scene, after, last, game.attempt.state), () => {})
+      sound('move')
+      animate(undoMotion(scene, after, last, game.attempt.state))
     }
 
     /** The player's Restart: the start state with the move counter at 0, ignored during an animation. */
@@ -182,33 +296,52 @@ export const marbleGame: GameDefinition<null> = {
       if (!game || game.finished || paused || playback || running) return
       game.attempt = restartAttempt(game.attempt)
       game.tips = []
+      effects = []
+      resetWait()
       showState(scene, game.attempt.state, game.attempt.board.colors)
       showHud(game)
       scene.render()
+      schedule()
     }
 
     function tick(time: number) {
       frame = undefined
-      const delta = lastFrameTime === undefined ? 0 : Math.min(time - lastFrameTime, longestFrameMs)
+      const frameMs = lastFrameTime === undefined ? 0 : time - lastFrameTime
+      const delta = Math.min(frameMs, longestFrameMs)
       lastFrameTime = time
+      clock += delta
+      let changed = effects.length > 0
       if (running) {
         const active = running
-        active.elapsed = Math.min(active.elapsed + delta, active.motion.duration)
-        active.motion.show(active.elapsed)
+        advance(active, delta)
+        changed = true
         if (active.elapsed === active.motion.duration) {
           running = undefined
           active.done()
         }
       } else if (playback && current) {
-        playback.wait -= delta
+        // The pause between moves is no animation: a slow device waits it in real time instead of stretching it.
+        playback.wait -= frameMs
         if (playback.wait <= 0) {
           playback.wait = playbackPauseMs
           const next = playback.remaining.shift()
           if (next) startTip(current, next)
         }
       }
-      scene.render()
-      if (busy()) schedule()
+      for (const effect of effects) advance(effect, delta)
+      effects = effects.filter((effect) => effect.elapsed < effect.motion.duration)
+      if (swirling()) {
+        scene.setVortex((-2 * Math.PI * clock) / vortexTurnMs)
+        changed = true
+      }
+      if (waitingForPlayer()) waited += delta
+      const hint = current && hintPending() ? hintFor(current) : undefined
+      if (current && hint && waited >= hints[current.number].idleMs) {
+        hintShown = true
+        hud.showHint(hint, hints[current.number].pulseArrow)
+      }
+      if (changed) scene.render()
+      if (wantsFrames()) schedule()
       else lastFrameTime = undefined
     }
 
@@ -217,24 +350,36 @@ export const marbleGame: GameDefinition<null> = {
       playback = undefined
     }
 
+    /** Opens level `number`; it waits for the player once the body appeared. */
     const begin = (number: number) => {
       const delivered = levels[number - 1]
       if (!delivered) throw new RangeError(`There is no level ${number}`)
       cancelPlayback()
       stopLoop()
       running = undefined
+      effects = []
       queued = undefined
       const game: Play = { number, delivered, attempt: startAttempt(delivered.level), tips: [], finished: false }
       current = game
       scene.build(game.attempt.board)
       showState(scene, game.attempt.state, game.attempt.board.colors)
       showHud(game)
-      scene.render()
-      // WP3: the body appears (scale 0.9 → 1, 300 ms) before the level waits for the player.
-      services.gameplayStart()
+      resetWait()
+      animate(introMotion(scene), {
+        done: () => {
+          services.gameplayStart()
+          note('gameplayStart')
+          if (number === trapLevel) startEffect(trapFlashMotion(scene))
+        },
+      })
     }
 
-    const hud = createHud(services.text, { tip, undo, restart: restartByPlayer })
+    const tipByArrow = (direction: Direction) => {
+      const taken = tip(direction)
+      if (taken) sound('tap')
+      return taken
+    }
+    const hud = createHud(services.text, { tip: tipByArrow, undo, restart: restartByPlayer })
     area.append(hud.element)
     host.append(area)
     const stopListening = listen(area, {
@@ -256,6 +401,8 @@ export const marbleGame: GameDefinition<null> = {
         remainingMs: () => (running ? running.motion.duration - running.elapsed : 0),
         state: () => current?.attempt.state,
         drawCalls: () => scene.drawCalls(),
+        waitedMs: () => waited,
+        feedback: () => [...feedback],
       }
     }
 
