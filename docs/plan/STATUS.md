@@ -5,8 +5,8 @@ Integrační větev: `release/marble-turn-prototype` (z `design/brief` 8eeaf33).
 | Balíček | Stav | Poznámka |
 |---|---|---|
 | WP1 foundation-logic | hotovo, mergnuto | kontrola: check.sh OK, reviewer 1 kolo bez blocker/major |
-| WP2 game-core | kontrola: oprava běží | worktree `.worktrees/wp2-game-core` (HEAD b77c063 před opravou), porty 5202/43202. check.sh OK, reviewer bez blocker/major. Major (můj nález): flaky e2e „three quick swipes“ + časování testu fronty 150 ms; oprava zadaná vývojáři (agent accc6e67e84657a41). Po opravě: ověřit `--repeat-each`, mergnout, odstranit worktree. |
-| WP3 feel-tutorial | čeká na WP2 | |
+| WP2 game-core | hotovo, mergnuto (564ad34) | check.sh OK, reviewer bez blocker/major, oprava flaky e2e ověřena `marble.spec.ts --repeat-each=5` 150/150. Herní hodiny omezují krok na 50 ms/snímek (zaseknutí animaci zpomalí, nepřeskočí). |
+| WP3 feel-tutorial | běží | worktree `.worktrees/wp3-feel-tutorial`, porty 5203/43203 |
 | Kontrola celku | čeká | |
 | PR, CI, Pages | čeká na repozitář | GitHub repo `PetrStastny1/marble-turn` neexistuje (ověřeno 2026-12-08), zakládá Petr |
 
@@ -22,6 +22,5 @@ Integrační větev: `release/marble-turn-prototype` (z `design/brief` 8eeaf33).
 
 ## Další kroky
 
-1. Dokončit WP2 (viz výše), merge.
-2. WP3 `feel-tutorial` podle `PLAN.md` (místa k napojení označená `WP3:` v `src/marble/render/motion.ts`, `src/marble/index.ts`, `src/marble/render/hud.ts`).
+1. WP3 `feel-tutorial` podle `PLAN.md` (místa k napojení označená `WP3:` v `src/marble/render/motion.ts`, `src/marble/index.ts`, `src/marble/render/hud.ts`).
 3. Kontrola celku, pak PR/CI/Pages po založení repozitáře Petrem.
