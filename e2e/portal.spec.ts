@@ -127,7 +127,7 @@ test('a lost level is never followed by an ad', async ({ page }) => {
   await openShell(page, { testGame: true, platform: { ads: true }, interstitial: everyWin })
   await expect.poll(() => lastSignal(page)).toBe('gameplayStart')
   await page.evaluate(() => window.__testGame!.lose())
-  await page.getByRole('dialog', { name: 'Level failed' }).getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('dialog', { name: 'Marble lost' }).getByRole('button', { name: 'Retry' }).click()
   await expect.poll(() => testGameCalls(page)).toContain('restart')
   expect((await platformSignals(page)).filter((entry) => entry.startsWith('requestAd'))).toEqual([])
 })
