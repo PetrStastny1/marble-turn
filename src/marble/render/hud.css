@@ -1,0 +1,147 @@
+/* The game area and its HUD (BRIEF §9.4). Values come from src/styles/tokens.css; the strip sizes match hudStrip in
+ * scene.ts (64px bars on portrait screens, a 72px column on landscape ones). */
+
+.marble-game {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Swipes belong to the game, not to scrolling, zooming or selecting text. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-family: var(--font-sans);
+  color: var(--label);
+}
+
+.marble-game > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.marble-hud {
+  --edge: var(--space-3);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.marble-hud button {
+  pointer-events: auto;
+}
+
+/* Right of the template's pause button (12px from the edge, 48px wide). */
+.marble-status {
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+  left: calc(max(var(--edge), env(safe-area-inset-left)) + var(--hit-target) + var(--edge));
+  right: var(--edge);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--hit-target);
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+
+.marble-level {
+  font-size: var(--text-callout);
+  font-weight: var(--weight-semibold);
+}
+
+.marble-moves {
+  font-size: var(--text-subhead);
+  font-variant-numeric: tabular-nums;
+  color: var(--label-secondary);
+}
+
+/* Landscape: under the pause button, clear of the left arrow. */
+.marble-hud[data-orientation='landscape'] .marble-status {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + var(--hit-target) + var(--space-2));
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: auto;
+  min-height: 0;
+}
+
+.marble-buttons {
+  position: absolute;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: center;
+  align-items: center;
+}
+
+.marble-hud[data-orientation='portrait'] .marble-buttons {
+  left: 0;
+  right: 0;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  height: var(--hit-target);
+}
+
+.marble-hud[data-orientation='landscape'] .marble-buttons {
+  top: 0;
+  bottom: 0;
+  right: max(var(--edge), env(safe-area-inset-right));
+  width: var(--hit-target);
+  flex-direction: column;
+}
+
+.marble-button,
+.marble-arrow {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--material-sheet);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  color: var(--label);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease), opacity var(--duration-fast) var(--ease),
+    transform 80ms var(--ease);
+}
+
+.marble-button {
+  width: var(--hit-target);
+  height: var(--hit-target);
+}
+
+.marble-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.marble-arrow {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  color: var(--accent);
+}
+
+.marble-arrow .icon {
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) {
+  .marble-button:hover:not(:disabled),
+  .marble-arrow:hover {
+    background: var(--accent-contrast);
+  }
+}
+
+.marble-arrow:active {
+  transform: scale(0.92);
+}
+
+.marble-button:focus-visible,
+.marble-arrow:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

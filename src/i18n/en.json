@@ -8,7 +8,7 @@
   "close": "Close",
   "back": "Back",
   "menu": "Menu",
-  "retry": "Try again",
+  "retry": "Retry",
   "selectLevel": "Select a level",
   "world": "World {world}",
   "level": "Level {level}",
@@ -24,7 +24,7 @@
   "resume": "Resume",
   "restart": "Restart",
   "levelComplete": "Level complete",
-  "levelFailed": "Level failed",
+  "levelFailed": "Marble lost",
   "nextLevel": "Next level",
   "replay": "Play again",
   "dailyRewardTitle": "Daily reward",
@@ -48,5 +48,11 @@
   "best": "Best: {best}",
   "coinsEarned": "Coins earned: {coins}",
   "day": "Day {day}",
-  "dailyRewardDouble": "Double it with an ad"
+  "dailyRewardDouble": "Double it with an ad",
+  "gameMoves": "Moves: {moves} · ★★★ {limit}",
+  "tipLeft": "Tip left",
+  "tipRight": "Tip right",
+  "tipUp": "Tip up",
+  "tipDown": "Tip down",
+  "undo": "Undo"
 }

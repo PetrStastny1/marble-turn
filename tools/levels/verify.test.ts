@@ -5,13 +5,15 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { demoCampaign } from '../../src/demo/levels/campaign.ts'
-import { buildCampaign } from './campaign.ts'
+import type { Direction } from '../../src/marble/logic/geometry.ts'
+import type { Level } from '../../src/marble/logic/rules.ts'
+import { marbleLevelGame } from '../marble/levelGame.ts'
+import { deliveredFile, maxStates } from '../marble/prototype.ts'
 import { campaigns } from './campaigns.ts'
 import type { DeliveredLevel } from './contract.ts'
 import { verifyDelivered } from './verify.ts'
 
-const read = (file: URL): DeliveredLevel<unknown, unknown>[] => JSON.parse(readFileSync(file, 'utf8'))
+const read = <Level, Move>(file: URL): DeliveredLevel<Level, Move>[] => JSON.parse(readFileSync(file, 'utf8'))
 
 for (const { settings, levelCount } of campaigns) {
   test(`${settings.name}: the delivered levels pass verification`, () => {
@@ -20,36 +22,30 @@ for (const { settings, levelCount } of campaigns) {
 }
 
 test('verification reports broken files', () => {
-  const [first] = read(demoCampaign.file)
-  const second = buildCampaign({ ...demoCampaign, count: 2, plan: { order: ['gate'], practiceLevels: 1 } })
-  const check = (delivered: unknown[], levelCount = delivered.length) =>
-    verifyDelivered(demoCampaign.game, delivered as DeliveredLevel<unknown, unknown>[], {
-      levelCount,
-      maxStates: demoCampaign.maxStates,
-    })
+  const delivered = read<Level, Direction>(deliveredFile)
+  const [first] = delivered
+  const firstTrap = delivered.find(({ introduces }) => introduces === 'trap')!
+  const check = (levels: unknown[], levelCount = levels.length) =>
+    verifyDelivered(marbleLevelGame, levels as DeliveredLevel<Level, Direction>[], { levelCount, maxStates })
 
   assert.deepEqual(check([first], 2), ['The file has 1 levels, the game shows 2'])
   assert.deepEqual(check([{ ...first, number: 2 }]), ['Level 1: numbered 2'])
-  assert.deepEqual(check([first, first]), [
-    'Level 2: numbered 1',
-    'Level 2: the same puzzle as level 1',
-    'Level 2: introduces gate, expected nothing',
-  ])
+  assert.deepEqual(check([first, first]), ['Level 2: numbered 1', 'Level 2: the same puzzle as level 1'])
   assert.deepEqual(check([{ ...first, solution: first.solution.slice(1) }]), [
     'Level 1: the stored solution does not solve it',
     `Level 1: the solution has ${first.solution.length - 1} moves, the shortest has ${first.solution.length}`,
   ])
   assert.ok(check([{ ...first, metrics: { ...first.metrics, states: 1 } }])[0].startsWith('Level 1: stored metrics'))
-  assert.deepEqual(check([{ ...first, elements: [], fingerprint: 'x' }]), [
+  assert.deepEqual(check([{ ...firstTrap, number: 1, elements: [], fingerprint: 'x' }]), [
     'Level 1: stored elements differ',
     'Level 1: stored fingerprint differs',
-    'Level 1: introduces gate, expected nothing',
+    'Level 1: introduces trap, expected nothing',
   ])
-  assert.deepEqual(check([{ ...first, introduces: undefined }]), ['Level 1: introduces nothing, expected gate'])
-  // A level the solver cannot finish: the puck has no way out of its corner.
-  const walledIn = { ...first, level: { rows: ['S#...', '#....', '.....', '.....', '....G'] } }
-  assert.ok(check([walledIn]).includes('Level 1: the solver finds no solution (unsolvable after 1 states)'))
-  assert.deepEqual(check(second), [])
+  assert.deepEqual(check([{ ...firstTrap, number: 1, introduces: undefined }]), ['Level 1: introduces nothing, expected trap'])
+  // A level the solver cannot finish: without grooves no marble ever moves.
+  const grooveless = { ...first, level: { ...first.level, grooves: [] } }
+  assert.ok(check([grooveless]).some((problem) => problem.startsWith('Level 1: the solver finds no solution (unsolvable')))
+  assert.deepEqual(check(delivered), [])
 })
 
 test('the registry and the tools never import a game module', () => {

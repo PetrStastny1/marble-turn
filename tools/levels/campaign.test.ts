@@ -1,60 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { demoCampaign } from '../../src/demo/levels/campaign.ts'
-import { deliverCampaign, elementSets, introductionPositions, orderCampaign } from './campaign.ts'
+import { elementSets, introductionPositions, orderCampaign } from './campaign.ts'
 import type { LevelDescription, LevelGame } from './contract.ts'
 import { generateLevels, seededRandom } from './generate.ts'
-import { verifyDelivered } from './verify.ts'
-
-const plan = { order: ['gate'], practiceLevels: 20 }
-const demoPool = (seed: number) =>
-  generateLevels(demoCampaign.game, {
-    random: seededRandom(seed),
-    elementSets: elementSets(plan),
-    levelsPerSet: 120,
-    maxStates: demoCampaign.maxStates,
-    maxCandidates: 20_000,
-    accept: demoCampaign.accept,
-  })
-
-const largestStep = (difficulties: readonly number[]) =>
-  Math.max(...difficulties.slice(1).map((difficulty, index) => Math.abs(difficulty - difficulties[index])))
-
-test('120 demo levels form a smooth, rising curve with the gate entering at level 21', () => {
-  const pool = demoPool(7)
-  const campaign = orderCampaign(pool, 120, plan)
-  const difficulties = campaign.map(({ description }) => description.difficulty)
-  const range = Math.max(...difficulties) - Math.min(...difficulties)
-
-  assert.deepEqual(campaign.map(({ number }) => number), Array.from({ length: 120 }, (_, index) => index + 1))
-  assert.equal(new Set(campaign.map(({ description }) => description.fingerprint)).size, 120)
-  assert.ok(campaign.slice(0, 20).every(({ description }) => description.elements.length === 0))
-  assert.deepEqual(campaign[20].description.elements, ['gate'])
-  assert.deepEqual(
-    campaign.filter(({ introduces }) => introduces !== undefined).map(({ number, introduces }) => [number, introduces]),
-    [[21, 'gate']],
-  )
-  assert.ok(campaign.slice(21).some(({ description }) => description.elements.length > 0), 'the gate is practised')
-
-  // Smooth: never a step of more than an eighth of the whole range, and only the gate's introduction steps back.
-  assert.ok(range > 5, `the campaign spans a real range of difficulty, got ${range}`)
-  assert.ok(largestStep(difficulties) <= range / 8, `largest step ${largestStep(difficulties)} of range ${range}`)
-  difficulties.forEach((difficulty, index) => {
-    if (index > 0 && index !== 20) assert.ok(difficulty >= difficulties[index - 1], `level ${index + 1} gets easier`)
-  })
-  // The same bound would catch the levels in the order they were generated.
-  assert.ok(largestStep(pool.slice(0, 120).map(({ difficulty }) => difficulty)) > range / 8)
-
-  const delivered = deliverCampaign(demoCampaign.game, campaign, demoCampaign.maxStates)
-  assert.deepEqual(verifyDelivered(demoCampaign.game, delivered, { levelCount: 120, maxStates: demoCampaign.maxStates }), [])
-})
-
-test('the same seed generates the same campaign', () => {
-  const fingerprints = (seed: number) =>
-    orderCampaign(demoPool(seed), 120, plan).map(({ description }) => description.fingerprint)
-  assert.deepEqual(fingerprints(3), fingerprints(3))
-  assert.notDeepEqual(fingerprints(3), fingerprints(4))
-})
 
 test('the plan introduces each element at its position and keeps newer ones out before it', () => {
   const twoElements = { order: ['ice', 'gate'], practiceLevels: 2 }
