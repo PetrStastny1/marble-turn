@@ -8,7 +8,7 @@ Integrační větev: `release/marble-turn-prototype` (z `design/brief` 8eeaf33).
 | WP2 game-core | hotovo, mergnuto (564ad34) | check.sh OK, reviewer bez blocker/major, oprava flaky e2e ověřena `marble.spec.ts --repeat-each=5` 150/150. Herní hodiny omezují krok na 50 ms/snímek (zaseknutí animaci zpomalí, nepřeskočí). |
 | WP3 feel-tutorial | hotovo, mergnuto (42031c7) | check.sh OK, e2e marble 44/44 (manažer), 220/220 `--repeat-each=5` (vývojář); reviewer 1 kolo, major = chybějící `.handoff/REPORT.md` (zápis subagentům blokuje nástroj, obsah níže). Build 160 060 B gzip (A12 splněno), `dist` 628 KB. Oprava timeoutu CI: pauza přehrání v reálném čase + `test.slow()`. |
 | WP3b template-sync | hotovo, mergnuto (2be5582) | šablona 6b8332e..origin/main (cc31f7c = e0ce6b9) bez konfliktu; bajtově shodné kromě `src/config.ts` (identita), `e2e/screens.spec.ts` a `e2e/portal.spec.ts` (texty okna prohry). check.sh OK, celá e2e 150/150 (manažer), reviewer bez nálezů. |
-| WP4 visual-pass | běží | worktree `.worktrees/wp4-visual-pass`, porty 5204/43204; úvodní scéna s kostkou přes `createTitleScene` (místo požadavku na šablonu); | srovnání s 10 schválenými hrami CrazyGames + úprava vzhledu + snímky A8 |
+| WP4 visual-pass | oprava po vizuální kontrole (vývojář af8dc46d130311760) | e90c9c2: check.sh OK, marble/smoke/screens 104/104. Vizuální kontrola: 3× major (malá kostka na titulu mimo osu, drážky splývají s pozadím a konfety v pozadí, malá kostka na mobilu) – vráceno k opravě. |
 | Kontrola celku | čeká | |
 | PR, CI, Pages | PR #1; CI zelené na 010f589 (po WP3), Pages nasazeno, https://petrstastny1.github.io/marble-turn/ vrací titulek Marble Turn | |
 
