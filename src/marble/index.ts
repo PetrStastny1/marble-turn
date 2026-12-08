@@ -306,7 +306,8 @@ export const marbleGame: GameDefinition<null> = {
 
     function tick(time: number) {
       frame = undefined
-      const delta = lastFrameTime === undefined ? 0 : Math.min(time - lastFrameTime, longestFrameMs)
+      const frameMs = lastFrameTime === undefined ? 0 : time - lastFrameTime
+      const delta = Math.min(frameMs, longestFrameMs)
       lastFrameTime = time
       clock += delta
       let changed = effects.length > 0
@@ -319,7 +320,8 @@ export const marbleGame: GameDefinition<null> = {
           active.done()
         }
       } else if (playback && current) {
-        playback.wait -= delta
+        // The pause between moves is no animation: a slow device waits it in real time instead of stretching it.
+        playback.wait -= frameMs
         if (playback.wait <= 0) {
           playback.wait = playbackPauseMs
           const next = playback.remaining.shift()
