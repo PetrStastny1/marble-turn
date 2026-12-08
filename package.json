@@ -18,6 +18,7 @@
     "levels:generate": "node tools/levels/write-levels.ts",
     "levels:verify": "node --test tools/levels/verify.test.ts",
     "levels:check": "node tools/levels/check-levels.ts",
+    "levels:prototype": "node tools/marble/write-prototype.ts",
     "release:check": "node tools/release/check.ts",
     "release:package": "node tools/release/package.ts",
     "media:video": "node tools/release/video.ts",
