@@ -30,3 +30,11 @@ Výběr: všech 10 nejnovějších her kategorie Puzzle ze stránek „New games
 - Title screen: scéna nebo maskot a velké Play, žádné statistiky. Marble Turn před WP4: šablona s obecným pozadím. **Mění se:** úvodní scéna přes `createTitleScene` – velká skleněná kostka s kuličkami z úrovně 6 stojí v ose titulu nad názvem (podstavec za názvem) a každých 1,6 s se překlopí, po výhře začne znovu; Play a ikonová tlačítka dodává šablona. Při omezení pohybu stojí.
 - Cover: výrazná postava nebo věc a velký název (10 z 10, jen Merge Lagoon bez názvu). **Nově:** `docs/design/cover/` – velká skleněná kostka s drážkami, třemi kuličkami a jamkami na podstavci, vedle tučný dvouřádkový název „MARBLE / TURN“ (řádek TURN pootočený jako logo v BRIEF §10), formáty 16:9, 2:3 a 1:1.
 - Where the game deliberately differs, and why: Marble Turn nemá postavu ani maskota – hlavní „věcí“ je skleněná kostka s kuličkami a ta nese obal i titul. Návod zůstává čistě bez textu (ruka), protože hra je určená pro portály v mnoha jazycích. Hvězdy se nesbírají ve scéně, ale počítají z tahů (BRIEF §7), proto HUD ukazuje hvězdy, které ještě jde získat.
+
+## Co pravidla zatím nesplňuje (stav prototypu, 2026-12-08)
+
+- Titulní kostka zabírá asi 42 % výšky, ne víc. Rozvržení titulu určuje šablona (sloupec uprostřed), požadavek na slot rozvržení je v `docs/plan/TEMPLATE-REQUESTS.md` bod 5.
+- Na telefonu na výšku zůstává nad a pod tělesem volné místo. Šířku tělesa omezují šipky vlevo a vpravo podle BRIEF §4; jiné rozmístění šipek je změna ovládání a rozhodne se po testu s lidmi.
+- „Plná hrací plocha“ je u 6 úrovní prototypu řešená bohatší scénou (podstavec, dlaždice podlahy, sytější drážky), ne větším počtem dílků; počet prvků určují úrovně, ty se v prototypu nemění.
+- HUD ukazuje tahy a hranici hvězd textem („Moves: 0 · ★★★ 9“), cíl úrovně je kapsle s kuličkami bez počtu zbývajících jamek.
+- Obal je SVG se systémovým písmem; před nahráním na portál ho vyexportovat do PNG.
