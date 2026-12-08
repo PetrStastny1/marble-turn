@@ -19,7 +19,7 @@ Datum: 2026-12-08. Ověřovací skript byl jednorázový, mimo repozitář (`mkt
 | 3 | propadlo | 1 | 6 | 1 | 4 | 1 | 18 | 1 | 2 | 0 |
 | 4 | těžká | 1 | 26 | 2 | 8 | 1 | 63 | 3 | 4 | 0 |
 | 5 | nejtěžší | 1 | 55 | 3 | 11 | 2 | 125 | 4 | 6 | 0 |
-| 6 | 2 kuličky | 2 | 35 | 2 | 9 | 2 | 593 | 3 | 6 | 0 |
+| 6 | 2 kuličky | 2 | 35 | 1 | 9 | 2 | 593 | 3 | 6 | 0 |
 
 Úrovně 4–6 vybral generátor z 3 000–15 000 náhodných kandidátů (hustota drážek 28–30 %), podmínky: délka, aspoň 3–4 riskantní kroky (u úrovně 6 aspoň 2), kuličky projedou aspoň 5 stěn, 0 tichých slepých stavů. U úrovně 6 navíc: aspoň 2 kroky, kdy jedna kulička zastaví o druhou, a první kulička zapadne až ve 2. polovině řešení. Úroveň 6: prošel 1 z 10 000 kandidátů (4 seedy po 2 500, hustota 0,28, 2 propadla před prořezáním).
 
@@ -88,7 +88,7 @@ Po 1. tahu leží kulička na přední stěně těsně nad propadlem. Nejpřiroz
 ### Co z průchodu plyne
 - **Úroveň 4 (těžká):** 8 tahů s jediným nejkratším řešením. Ve 3 z 8 kroků vede jeden ze tří zbývajících tahů do propadla. Klíčový moment je krok 3: kulička leží na přední stěně, nabízí se „k sobě“, ale ten ji pošle do propadla `+z:1,2`. Správně je doleva, aby kulička udělala jen krok o jedno pole a zachytila se. Hráč musí číst, která drážka na podlaze vede kam.
 - **Úroveň 5 (nejtěžší):** 11 tahů, 3 propadla. V prvních dvou krocích vedou 2 ze 3 jiných tahů do propadla. Prvním tahem se kulička nepohne, jen se připraví směr gravitace. To je hlavní „aha“: někdy je správný tah ten, který „nic neudělá“.
-- **Úroveň 6 (2 kuličky):** 9 tahů, 2 nejkratší řešení. Červená dvakrát zastaví o modrou (kroky 5 a 7), modrá tedy slouží jako zarážka. Modrá zapadne v kroku 8, červená až posledním tahem. Ve 3 krocích vede jiný tah do propadla a v 6 krocích stojí chybný tah ≥ 2 tahy navíc.
+- **Úroveň 6 (2 kuličky):** 9 tahů, 2 nejkratší řešení. Červená dvakrát zastaví o stojící modrou (kroky 5 a 7; srážka podle BRIEF §3.4 krok 4 se do tohoto počtu nepočítá a v řešení žádná není), modrá tedy slouží jako zarážka. Modrá zapadne v kroku 8, červená až posledním tahem. Ve 3 krocích vede jiný tah do propadla a v 6 krocích stojí chybný tah ≥ 2 tahy navíc.
 - Mechanika dává zajímavá rozhodnutí od úrovně 3. Nejde vyřešit náhodným klikáním bez rizika, protože propadla jsou na místech, kam vede nejpřirozenější tah. Mechanika projde krokem 5 skillu.
 
 ## Rizika, která papír neověří

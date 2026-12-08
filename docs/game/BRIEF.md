@@ -99,7 +99,7 @@ Tah, který žádnou kuličkou nepohne, je platný tah: otočí těleso a počí
 | Kulička je přímo nad druhou ve stejné drážce | Spodní se vyhodnotí první. Horní dojede těsně za ni, nebo až do místa, které spodní uvolnila zapadnutím. |
 | Kulička přejede přes cizí jamku | Jede dál, jamka se nemění. |
 | Kulička zastaví na cizí jamce | Stojí tam. Na zapadnutí nemá vliv. |
-| Kulička přejede hranu na stěnu, která je teď strop | Nemůže nastat: kulička jede jen ve směru `g`, takže přes hranu vždy přejede na stěnu s normálou `g` (podlaha). Na strop se dostane jen tak, že stála na stěně, která se překlopením stala stropem. Tam pak stojí. |
+| Kulička přejede hranu na stěnu, která je teď strop | U kostky a hranolu nemůže nastat: kulička jede jen ve směru `g`, takže přes vnější hranu vždy přejede na stěnu s normálou `g`. Přes vnitřní hranu („L“, §3.3 bod 2) přejede na vodorovnou stěnu obrácenou nahoru (normála `−g`) a podle §3.4 g) tam zastaví. Animaci a pojmenování u „L“ doladit před F. Na strop se dostane jen tak, že stála na stěně, která se překlopením stala stropem. Tam pak stojí. |
 | Tah, kterým se nic nepohne | Těleso se otočí, tah se počítá, zvuk „tick“ bez kutálení. |
 | Kulička vjede na propadlo a zároveň jiná zapadne do jamky v témže tahu | Prohra má přednost, výhra se nevyhodnotí. |
 | Poslední kulička zapadne | Výhra hned po animaci tahu. Okno výsledku po oslavě (900 ms). |
@@ -152,12 +152,12 @@ interface Level {
 
 - Příklad pole: horní střed kostky `size: 3` má střed `(1.5, 3, 1.5)` a normálu `+y`, takže `"+y@3,6,3"`.
 - **Klíč stavu** (`Puzzle.key`): `g` (např. `"0,-1,0"`) + pozice kuliček v pořadí barev (`-` u zapadlé) + stav závor. Prohraný stav má klíč `"lost"` (jeden pro všechny). Otočení kolem svislé osy se do klíče nepočítá (nemění chování), viz `PROTOTYPE.md`.
-- **`fingerprint`:** nejmenší řetězec úrovně přes symetrie, které zachovají výchozí gravitaci `(0,−1,0)`, tedy 4 otočení kolem svislé osy × zrcadlení (8 symetrií), a přes všechna přebarvení kuliček (pravidla na barvě nezávisí, jen jamka patří barvě). U polycube jen ty z nich, které těleso převedou samo na sebe, se souřadnicemi voxelů posunutými na minimum 0.
+- **`fingerprint`:** řetězec úrovně = `JSON.stringify` úrovně, ve které jsou po transformaci znovu sestavené `CellId` a `GrooveId` (§5.1) a seřazená pole `grooves`, `traps`, `brakes`, `oneWay`, `switches` a `closedGates`. Otisk je nejmenší takový řetězec přes symetrie, které zachovají výchozí gravitaci `(0,−1,0)`, tedy 4 otočení kolem svislé osy × zrcadlení (8 symetrií), a přes všechna přebarvení kuliček (pravidla na barvě nezávisí, jen jamka patří barvě). U polycube jen ty z nich, které těleso převedou samo na sebe, se souřadnicemi voxelů posunutými na minimum 0.
 - **`elements`:** podmnožina `trap`, `marble2`, `oneWay`, `brake`, `prism`, `switch`, `cube4`, `lshape`, `marble3`, vždy v tomto pořadí (pořadí `ElementPlan.order`).
 
 ### 5.2 Úrovně prototypu (fáze P)
 
-Přesná data jsou v `docs/game/prototype-levels.json` (6 položek: `level`, `solution`, `elements`, `introduces` a orientační metriky z prototypového řešiče). **`src/marble/levels/levels.json` vyrobí skript `levels:*`** z `level` a `solution` prototypu: `fingerprint` a `metrics` přepočte řešičem šablony nad implementací `LevelGame` hry. Ručně se nic nepíše. Musí sedět: řešení vede k výhře, `metrics.solutionLength` je stejné jako v prototypu, `shortestSolutions` také. (`states` a `deadEndShare` se mohou lišit, protože šablona počítá prohrané stavy jedním klíčem `"lost"`.) Hlídání 0 tichých slepých stavů obecný `levels:verify` neumí. Dělá ho vlastní test hry `tools/marble/*.test.ts`, který běží v `npm test`. Souhrn:
+Přesná data jsou v `docs/game/prototype-levels.json` (6 položek: `level`, `solution`, `elements`, `introduces` a orientační metriky z prototypového řešiče). **`src/marble/levels/levels.json` zapisuje `npm run levels:prototype`** (`tools/marble/write-prototype.ts`) z `level` a `solution` prototypu: `fingerprint` a `metrics` přepočte řešičem šablony nad implementací `LevelGame` hry. Ručně se nic nepíše. Ve fázi P se kampaň **nezapisuje** do `tools/levels/campaigns.ts`: `levels:verify` šablony porovnává `levels.json` s `buildCampaign(settings)` a 6 pevných úrovní prototypu by neprošlo. Místo toho vlastní test `tools/marble/levels.test.ts` (běží v `npm test`) volá `verifyDelivered(marbleLevelGame, levels, { levelCount: 6, maxStates: 500000 })` a čeká `[]`. Dál ověří 0 tichých slepých stavů a že `solutionLength` a `shortestSolutions` jsou stejné jako v `prototype-levels.json`. (`states` a `deadEndShare` se mohou lišit, protože šablona počítá prohrané stavy jedním klíčem `"lost"`. Řešič šablony naměří u úrovně 6 asi 572 stavů, prototypový 593.) Souhrn:
 
 | # | Účel | Kuličky | Propadla | Drážky | Nejkratší řešení | Riskantní kroky |
 |---|---|---|---|---|---|---|
@@ -166,13 +166,13 @@ Přesná data jsou v `docs/game/prototype-levels.json` (6 položek: `level`, `so
 | 3 | propadlo | 1 | 1 | 6 | `down left down left` | 1 |
 | 4 | těžká | 1 | 2 | 26 | `right down left down right up up left` | 3 |
 | 5 | nejtěžší | 1 | 3 | 55 | 11 tahů | 4 |
-| 6 | 2 kuličky (červená 2× zastaví o modrou) | 2 | 2 | 35 | 9 tahů | 3 |
+| 6 | 2 kuličky (červená 2× zastaví o modrou) | 2 | 1 | 35 | 9 tahů | 3 |
 
 Plná hra (F) převezme jen úrovně 1–3 jako pevný úvod. Úrovně 4–6 z prototypu se do F nepřebírají, slouží jen k ověření hloubky. Ostatní úrovně F vybere generátor podle §5.3–5.5, aby seděly do křivky, proto tu nejsou jako data. Ruční úpravy generovaných úrovní nejsou povolené. Pevné úrovně 1–3 jsou vyjmuté z pravidel §5.5 o délce, riskantních krocích a počtu stěn.
 
 ### 5.3 Křivka a plán nových prvků (fáze F, 120 úrovní)
 
-Nejvýš jeden nový prvek na úroveň. Úroveň, která prvek zavádí, je krátká (řešení ≤ 4 tahy) a jiné nové věci nemá.
+Nejvýš jeden nový prvek na úroveň. Úroveň, která prvek zavádí, je krátká (řešení ≤ 4 tahy) a jiné nové věci nemá. Je vyjmutá z minim délky, riskantních kroků a `costlySteps / solutionLength` v §5.3 a §5.5, ostatní validace platí.
 
 | Úrovně | Těleso | Nový prvek (zavádí první úroveň bloku) | Kuličky | Délka řešení | Riskantní kroky min. |
 |---|---|---|---|---|---|
@@ -187,7 +187,7 @@ Nejvýš jeden nový prvek na úroveň. Úroveň, která prvek zavádí, je krá
 | 81–92 | „L“ ze 3 voxelů, `k = 3` | `lshape` | 1–2 | 5–12 | 3–5 |
 | 93–120 | všechna tělesa | `marble3` (úr. 93) | 2–3 | 6–14 | 3–6 |
 
-Od bloku 21–32 má aspoň 60 % úrovní každého bloku 2 a více kuliček. Hloubka se ukazuje hlavně na víc kuličkách (úroveň 6 prototypu má 593 stavů, náhodné 2kuličkové kandidáty až ~4 000, úrovně s 1 kuličkou 18–125).
+Od bloku 21–32 má aspoň 60 % úrovní každého bloku 2 a více kuliček. Hloubka se ukazuje hlavně na víc kuličkách (úroveň 6 prototypu má 593 stavů podle prototypového řešiče (řešič šablony asi 572), náhodné 2kuličkové kandidáty až ~4 000, úrovně s 1 kuličkou 18–125).
 
 Pořadí prvků: `['trap','marble2','oneWay','brake','prism','switch','cube4','lshape','marble3']`. Zavedení na pozicích 3, 9, 21, 33, 45, 57, 69, 81, 93. Po úrovni se zavedením obtížnost klesne na začátek pásma a během bloku roste (pila). Poslední úroveň bloku je nejtěžší z bloku. Současný `ElementPlan` šablony (jedno `practiceLevels`, zavedení na pevném rozestupu) ani pevné úvodní úrovně neumí. Změna je v seznamu změn šablony v §14.
 
@@ -214,7 +214,7 @@ Plynulost: rozdíl `d` mezi sousedními úrovněmi v rámci bloku ≤ 3, přes h
 - `shortestSolutions ≤ 6` (méně = méně náhodného zásahu).
 - Kuličky v nejkratším řešení projedou dohromady aspoň 4 stěny.
 - `costlySteps / solutionLength ≥ 0,4`.
-- Úrovně se 2+ kuličkami: v nejkratším řešení aspoň 2 kroky, kdy kulička zastaví o jinou kuličku, a první kulička zapadne nejdřív v druhé polovině řešení.
+- Úrovně se 2+ kuličkami: v nejkratším řešení aspoň 2 kroky, kdy kulička zastaví o jinou stojící kuličku (srážka podle §3.4 krok 4 se nepočítá), a první kulička zapadne nejdřív v druhé polovině řešení.
 - Strop drážek pro čitelnost: kostka 3 nejvýš 65, kostka 4 nejvýš 90, hranol 90, „L“ 110. Hustota `p` = 0,2–0,3 (úr. 4–20), 0,28–0,3 (21–80), 0,3 (81+). Kostka 3 nejvýš 45 drážek do úrovně 32.
 - Startovní stav není vyřešený a žádná kulička nezačíná na jamce ani na propadle.
 - Unikátní `fingerprint` v celé kampani.
@@ -247,6 +247,7 @@ Zvuk a vibrace jen přes služby šablony (`services.sound.play(Effect)`, `servi
 | Přejezd hrany | trajektorie po čtvrtkruhu poloměru 0,5 pole | – | – | – |
 | Zastavení o konec drážky | odraz 60 ms (o 0,08 pole zpět a zpět) | – | `tick` | – |
 | Zastavení o kuličku | obě se lehce zhoupnou 60 ms | `blocked` | `clack` (sinusy 900 a 1 300 Hz, 40 ms) | – |
+| Srážka (§3.4 krok 4) | obě kuličky dojedou do poloviny cesty k rohovému poli (o 0,5 pole dál než jejich předposlední pole), pak 120 ms odraz zpět na předposlední pole, `easeOutQuad` | `blocked` | `clack` | `tap` |
 | Zapadnutí do jamky | kulička klesne a zmenší se na 0 za 260 ms `easeInBack`, jamka se zaplní barvou, kruh světla 400 ms | `star` | `chime` (red C5, blue E5, yellow G5) | `success` |
 | Pád do propadla | kulička se točí a mizí do středu 500 ms `easeInCubic`, propadlo pulzuje fialově, scéna ztmavne o 20 % | `blocked` | `drop` (400 → 80 Hz, 450 ms) | `failure` |
 | Výhra | těleso udělá 1 otočku kolem svislé osy 700 ms `easeOutBack`, konfety v barvách kuliček (24 částic, 900 ms) | `win` | `win` | `success` |
@@ -297,7 +298,7 @@ Systémové: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica 
   - Kuličky na vzdálenějších stěnách zůstávají plně barevné. Jediná hloubková nápověda je velikost v perspektivě.
 
 ### 9.4 Kamera a rozvržení
-- Perspektivní kamera, zorné pole 30°, dívá se na střed tělesa ze směru, který je od osy `+z` otočený o 30° doprava a o 28° nahoru. Průměr opsané koule tělesa na obrazovce = `min(0,70 · kratší strana, kratší strana − 2 · (56 + 16 + 8))` CSS px, kde 56 px je šipka, 16 px odstup a 8 px okraj. Na 320 × 480 vyjde 160 px. Při změně velikosti se přepočítá, nic se neořízne. Plocha pro těleso je herní plocha bez pruhu HUD a tlačítek (na výšku výška − 2 × 64 px, na šířku šířka − 72 px).
+- Perspektivní kamera, zorné pole 30°, dívá se na střed tělesa ze směru, který je od osy `+z` otočený o 30° doprava a o 28° nahoru. Průměr opsané koule tělesa na obrazovce = `min(0,70 · kratší strana, kratší strana − 2 · (56 + 16 + 8))` CSS px, kde „kratší strana“ je kratší strana plochy pro těleso (definice na konci odstavce); 56 px je šipka, 16 px odstup a 8 px okraj. Na 320 × 480 vyjde 160 px. Při změně velikosti se přepočítá, nic se neořízne. Plocha pro těleso je herní plocha bez pruhu HUD a tlačítek (na výšku výška − 2 × 64 px, na šířku šířka − 72 px).
 - Na výšku: HUD nahoře (číslo úrovně, tahy a hranice hvězd), těleso uprostřed se 4 šipkami, dole tlačítka Undo, Restart, (F) Hint.
 - Na šířku: těleso uprostřed, HUD vlevo nahoře, tlačítka v pravém sloupci.
 - Nejmenší podporované rozlišení: 320 × 480 CSS px (na výšku) a 480 × 320 (na šířku).
@@ -322,7 +323,7 @@ Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, d
 - **Načítání:** pozadí, logo, tenký pruh postupu. Do 2 s na 4G (§14).
 - **Titulní obrazovka.** Fáze P: titulka šablony beze změny, jen název hry a barvy z §9.1. Fáze F (vyžaduje slot ve shellu šablony, seznam změn v §14):
   - Logo: „MARBLE“ nad „TURN“, systémové písmo tloušťky 800, `#1D2433`, řádek „TURN“ pootočený o −6°. Za „TURN“ leží červená kulička `#FF4D5E` velikosti verzálky, která se každé 4 s odkutálí o 12 px doprava a vrátí (600 ms, `easeInOutSine`).
-  - Pohyb: za logem ve smyčce scéna ze hry. Skleněná kostka s 2 kuličkami se každých 1,6 s překlopí (pevný scénář 6 tahů z úrovně 6 prototypu, pak reset prolnutím 400 ms). Kuličky jedou, jedna zapadne. Ze scény je poznat „překlopím, kuličky jedou“.
+  - Pohyb: za logem ve smyčce scéna ze hry. Skleněná kostka s 2 kuličkami se každých 1,6 s překlopí (pevný scénář: všech 9 tahů řešení úrovně 6 prototypu, kuličky zapadnou v 8. a 9. tahu, pak reset prolnutím 400 ms). Ze scény je poznat „překlopím, kuličky jedou“.
   - Hlavní tlačítko „Play“ / „Hrát“ (při uloženém postupu „Continue“ / „Pokračovat“), 64 px vysoké, `#1A62D6`. Menší „Levels“ a ikona nastavení.
   - Postup: součet hvězd `★ 42 / 360` a mince ze šablony.
   - Na výšku: logo nahoře (25 % výšky), scéna uprostřed, tlačítka dole. Na šířku: scéna vlevo (55 %), logo a tlačítka vpravo.
@@ -388,7 +389,7 @@ Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, d
 - Statický build, za běhu žádné požadavky mimo SDK portálu. Pages build s `pagesBase = '/marble-turn/'`.
 - **WebGL v CI:** e2e běží v Chromiu i WebKitu bez obrazovky. Šablona WebGL ve WebKitu v CI zatím neověřila. Prvním krokem stavby je ověřit, že scéna Three.js ve WebKitu v CI naběhne. Když ne, vrátit to manažerovi šablony. Testy neoslabovat ani nepřeskakovat.
 - **Seznam změn šablony pro fázi F** (dělá je šablona přes svého manažera a musí být schválené a hotové před startem F; prototyp je nepotřebuje):
-  1. Kampaň: pevné úvodní úrovně (1–3) a explicitní pozice zavedení prvků místo jednoho `practiceLevels` (§5.3).
+  1. Kampaň: pevné úvodní úrovně (1–3) a explicitní pozice zavedení prvků místo jednoho `practiceLevels` (§5.3). Pevné úrovně musí umět `buildCampaign` i `levels:verify`.
   2. `LevelGame.difficulty(level, metrics)` nebo rozšíření metrik o vlastní hodnoty hry (`riskySteps`, `costlySteps`, počet kuliček).
   3. Interstitial: nejdřív po úrovni 5 a nejvýš 1× za 180 s (dnes při každém „Next“).
   4. `GameServices.rewarded` (§12) a vlastní akce v okně prohry („Rewind“).
@@ -403,7 +404,7 @@ Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, d
 ### A) Fáze P – prototyp (teď)
 1. Projekt založený z šablony, `lint`, `typecheck`, `test`, `build` a e2e projdou lokálně i v CI (Chromium i WebKit, viz §14 WebGL v CI).
 2. Unit testy logiky pokrývají každé pravidlo §3.4 a každý řádek tabulky §3.6, který se týká kostky bez prvků F (souběh na rohu s různou i shodnou výškou (srážka), kulička nad kuličkou, cizí jamka, tah bez pohybu, propadlo a výhra v jednom tahu, poslední kulička, klidový start).
-3. Hra má 6 úrovní vyrobených z `prototype-levels.json` podle §5.2. `levels:verify` šablony projde. Vlastní test hry potvrdí 0 tichých slepých stavů a stejné `solutionLength` a `shortestSolutions` jako v prototypu.
+3. Hra má 6 úrovní, které zapsal `npm run levels:prototype` z `prototype-levels.json` (§5.2). Test `tools/marble/levels.test.ts` projde: `verifyDelivered` vrátí `[]`, 0 tichých slepých stavů, `solutionLength` a `shortestSolutions` stejné jako v prototypu.
 4. Překlopení podle §4: Playwright projde úroveň 1 skutečným gestem myší (desktop) i dotykem (mobilní zobrazení), úroveň 2 klávesnicí a úroveň 3 šipkami na obrazovce.
 5. Vstup během animace: 3 rychlá přejetí za sebou provedou nejvýš 2 tahy (e2e).
 6. Undo, Restart, počítadlo tahů a hvězdy podle §3.5 a §7 (unit test i e2e). Pád do propadla na úrovni 3 ukáže prohru s „Retry“.
@@ -413,7 +414,9 @@ Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, d
 10. Všechny texty hry (HUD, aria-label šipek a tlačítek) jsou v `en.json` i `cs.json`.
 11. Uložení a obnovení postupu (šablona) po znovunačtení stránky.
 12. Velikost buildu ≤ 300 KB gzip. Změřené číslo je v předávací zprávě.
-13. Nasazeno na GitHub Pages z větve `release/*`. Odkaz ověřený v prohlížeči je v předávací zprávě, pak se čeká na Petrovo OK.
+13. Po výhře úrovně 6 vede „Next“ na výběr úrovní (e2e).
+14. Gesto: posun 23 px ani posun 24 px trvající déle než 700 ms tah nespustí, posun 24 px do 700 ms ano (e2e).
+15. Nasazeno na GitHub Pages z větve `release/*`. Odkaz ověřený v prohlížeči je v předávací zprávě, pak se čeká na Petrovo OK.
 
 ### B) Fáze F – plná hra (po OK)
 1. Všechna kritéria A.
