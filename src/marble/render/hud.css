@@ -145,3 +145,80 @@
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Teaching (BRIEF §6): the arrow of the shown move pulses, scale 1 → 1.15 in 600 ms, again and again. */
+.marble-arrow.is-hinted {
+  animation: marble-arrow-pulse 600ms ease-in-out infinite alternate;
+}
+
+@keyframes marble-arrow-pulse {
+  to {
+    transform: scale(1.15);
+  }
+}
+
+/* The hand lies over the body's centre and swipes towards the shown direction by `--reach`. */
+.marble-hand {
+  --dx: 0;
+  --dy: 0;
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -12px 0 0 -22px;
+  color: var(--label);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.25));
+  animation: marble-hand-swipe 1400ms var(--ease) infinite;
+}
+
+.marble-hand[hidden] {
+  display: none;
+}
+
+.marble-hand .icon {
+  width: 100%;
+  height: 100%;
+  fill: #ffffff;
+}
+
+.marble-hand[data-direction='up'] {
+  --dy: -1;
+}
+
+.marble-hand[data-direction='down'] {
+  --dy: 1;
+}
+
+.marble-hand[data-direction='left'] {
+  --dx: -1;
+}
+
+.marble-hand[data-direction='right'] {
+  --dx: 1;
+}
+
+@keyframes marble-hand-swipe {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1.1);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * var(--reach)), calc(var(--dy) * var(--reach))) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * var(--reach)), calc(var(--dy) * var(--reach))) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marble-arrow.is-hinted,
+  .marble-hand {
+    animation: none;
+  }
+}

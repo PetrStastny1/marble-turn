@@ -151,6 +151,40 @@ function marbleTexture(color: Color): CanvasTexture {
   })
 }
 
+export interface MarbleLook {
+  jump?: boolean
+  scale?: number
+  spin?: number
+}
+
+/** The swirl in a trap: violet arms on a transparent ground, turned by `setVortex`. */
+function vortexTexture(): CanvasTexture {
+  const texture = canvasTexture(128, 128, (context) => {
+    context.strokeStyle = palette.trapRim
+    context.lineWidth = 7
+    context.lineCap = 'round'
+    for (let arm = 0; arm < 3; arm++) {
+      context.globalAlpha = 0.55
+      context.beginPath()
+      for (let step = 0; step <= 24; step++) {
+        const share = step / 24
+        const angle = (arm * 2 * Math.PI) / 3 + share * 2.4
+        const radius = 8 + share * 50
+        const x = 64 + radius * Math.cos(angle)
+        const y = 64 + radius * Math.sin(angle)
+        if (step === 0) context.moveTo(x, y)
+        else context.lineTo(x, y)
+      }
+      context.stroke()
+    }
+  })
+  texture.center.set(0.5, 0.5)
+  return texture
+}
+
+const confettiPieces = 24
+const confettiFlightS = 0.9
+
 export interface MarbleScene {
   readonly canvas: HTMLCanvasElement
   /** Places the body for `viewport` and returns where it is on the screen. */
@@ -164,9 +198,26 @@ export interface MarbleScene {
   setCeiling(gravity: Vec): void
   /**
    * Moves a marble to `position` (body coordinates) and turns it by the distance it rolled; `undefined` hides it.
-   * `jump` places it without rolling, e.g. at the start of a level.
+   * `jump` places it without rolling, e.g. at the start of a level. `scale` shrinks it and `spin` turns it about the
+   * face normal by that angle on top of its rolling, both for sinking and falling.
    */
-  placeMarble(color: Color, position: Vector3 | undefined, jump?: boolean): void
+  placeMarble(color: Color, position: Vector3 | undefined, look?: MarbleLook): void
+  /** A filled hole shows the full colour of its marble (BRIEF §8, sinking). */
+  setHoleFilled(color: Color, filled: boolean): void
+  /** The ring of light that spreads from a hole, at `progress` 0–1; outside that range it is hidden. */
+  setHoleLight(color: Color, progress: number): void
+  /** Violet glow around the traps (`only`: one of them) at `strength` 0–1: the flash of level 3, the pulse of a fall. */
+  setTrapGlow(strength: number, only?: CellId): void
+  /** Turns the swirl in every trap to `angle` (BRIEF §9.3). */
+  setVortex(angle: number): void
+  /** Scales the whole body about its centre: the settle after a turn, the appearance at the start of a level. */
+  setBodyScale(scale: number): void
+  /** Fades the whole scene, 0 (invisible) to 1. */
+  setOpacity(opacity: number): void
+  /** Darkens the scene by 20 % at `amount` 1 (a fall into a trap). */
+  setDim(amount: number): void
+  /** Confetti in the colours of the level's marbles at `progress` 0–1 of its flight; outside that range it is hidden. */
+  setConfetti(progress: number): void
   render(): void
   /** Draw calls of the last frame, for the e2e check of the budget (BRIEF §14: at most 30). */
   drawCalls(): number
@@ -268,6 +319,21 @@ export function createScene(): MarbleScene {
   const markOutlineGeometry = keep(new CircleGeometry(0.3 + 0.045 + outlineWidth, 32))
   const barGeometry = keep(new PlaneGeometry(0.42, 0.11))
   const dotGeometry = keep(new CircleGeometry(0.09, 16))
+  const vortexGeometry = keep(new PlaneGeometry(0.5, 0.5))
+  const vortexMap = keep(vortexTexture())
+  const vortexMaterial = keep(new MeshBasicMaterial({ map: vortexMap, transparent: true, side: DoubleSide, depthWrite: false }))
+  const glowGeometry = keep(new TorusGeometry(0.38, 0.08, 8, 32))
+  const lightGeometry = keep(new TorusGeometry(0.34, 0.035, 8, 32))
+
+  // Confetti flies in the world, not in the body: it must not turn with the win spin.
+  const confettiMaterial = keep(new MeshBasicMaterial({ side: DoubleSide }))
+  const confetti = new InstancedMesh(keep(new PlaneGeometry(0.16, 0.1)), confettiMaterial, confettiPieces)
+  confetti.frustumCulled = false
+  confetti.layers.set(marksLayer)
+  confetti.renderOrder = 30
+  confetti.visible = false
+  keep(confetti)
+  scene.add(confetti)
 
   /** Objects of the current level, rebuilt by `build`. */
   let level: {
@@ -275,9 +341,12 @@ export function createScene(): MarbleScene {
     glass: Mesh
     straight: { rest: InstancedMesh; ceiling: InstancedMesh; placements: { matrix: Matrix4; normals: Vec[] }[] }
     joints: { rest: InstancedMesh; ceiling: InstancedMesh; placements: { matrix: Matrix4; normal: Vec }[] }
-    marbles: Map<Color, { mesh: Mesh; outline: number; at: Vector3 | undefined }>
+    marbles: Map<Color, { mesh: Mesh; outline: number; at: Vector3 | undefined; rolling: Quaternion }>
     marbleOutlines: InstancedMesh
     ceiling: string
+    discs: InstancedMesh
+    holes: Map<Color, { disc: number; tint: string; light: Mesh<BufferGeometry, MeshBasicMaterial> }>
+    traps: { cell: CellId; glow: Mesh<BufferGeometry, MeshBasicMaterial> }[]
   } | undefined
   const levelResources: { dispose(): void }[] = []
 
@@ -343,6 +412,8 @@ export function createScene(): MarbleScene {
       if (level) {
         level.glass.removeFromParent()
         for (const { mesh } of level.marbles.values()) mesh.removeFromParent()
+        for (const { light } of level.holes.values()) light.removeFromParent()
+        for (const { glow } of level.traps) glow.removeFromParent()
       }
 
       const size = next.size
@@ -416,10 +487,24 @@ export function createScene(): MarbleScene {
       const markCells = [...holes.map(({ cell }) => cell), ...traps]
       const flat = (cell: CellId, lift: number) => flatOn(readCell(cell).normal, pointOn(cell, lift))
       const markOutlines = instanced(markOutlineGeometry, outlineMaterial, markCells.map((cell) => flat(cell, 0.01)), marksLayer)
+      const holeTint = (color: Color) => (marbleMarks[color].hole === 'full' ? palette[color] : darker(color))
       const discs = coloured(
         instanced(discGeometry, markMaterial, markCells.map((cell) => flat(cell, 0.02)), marksLayer),
-        [...holes.map(({ color }) => (marbleMarks[color].hole === 'full' ? palette[color] : darker(color))), ...traps.map(() => palette.trap)],
+        [...holes.map(({ color }) => holeTint(color)), ...traps.map(() => palette.trap)],
       )
+      const vortex = instanced(vortexGeometry, vortexMaterial, traps.map((cell) => flat(cell, 0.025)), marksLayer)
+      vortex.visible = traps.length > 0
+      /** A mark of its own (not instanced), because it fades on its own: the light of a hole, the glow of a trap. */
+      const fading = (geometry: BufferGeometry, color: string, cell: CellId, lift: number) => {
+        const material = new MeshBasicMaterial({ color, transparent: true, opacity: 0, side: DoubleSide, depthWrite: false })
+        levelResources.push(material)
+        const mesh = new Mesh(geometry, material)
+        flat(cell, lift).decompose(mesh.position, mesh.quaternion, mesh.scale)
+        mesh.layers.set(marksLayer)
+        mesh.visible = false
+        body.add(mesh)
+        return mesh
+      }
       const rings = coloured(
         instanced(ringGeometry, markMaterial, markCells.map((cell) => flat(cell, 0.03)), marksLayer),
         [...holes.map(({ color }) => palette[color]), ...traps.map(() => palette.trapRim)],
@@ -433,7 +518,20 @@ export function createScene(): MarbleScene {
         instanced(dotGeometry, markMaterial, symbol('dot').map(({ cell }) => flat(cell, 0.03)), marksLayer),
         symbol('dot').map(({ color }) => palette[color]),
       )
-      const marks = [markOutlines, discs, rings, bars, dots]
+      const holeMarks = new Map(
+        holes.map(({ color, cell }, disc) => [color, { disc, tint: holeTint(color), light: fading(lightGeometry, '#ffffff', cell, 0.04) }] as const),
+      )
+      const trapMarks = traps.map((cell) => ({ cell, glow: fading(glowGeometry, palette.trapRim, cell, 0.04) }))
+      const marks = [
+        markOutlines,
+        discs,
+        vortex,
+        rings,
+        bars,
+        dots,
+        ...trapMarks.map(({ glow }) => glow),
+        ...[...holeMarks.values()].map(({ light }) => light),
+      ]
       marks.forEach((mesh, index) => (mesh.renderOrder = 10 + index))
 
       const marbleColors = next.colors
@@ -445,9 +543,13 @@ export function createScene(): MarbleScene {
           mesh.layers.set(marksLayer)
           mesh.renderOrder = 21
           body.add(mesh)
-          return [color, { mesh, outline, at: undefined }] as const
+          return [color, { mesh, outline, at: undefined, rolling: new Quaternion() }] as const
         }),
       )
+      for (let piece = 0; piece < confettiPieces; piece++) {
+        confetti.setColorAt(piece, new ThreeColor(palette[marbleColors[piece % marbleColors.length]]))
+      }
+      if (confetti.instanceColor) confetti.instanceColor.needsUpdate = true
 
       for (const floor of floors) {
         floor.renderOrder = 1
@@ -462,9 +564,14 @@ export function createScene(): MarbleScene {
         marbles,
         marbleOutlines,
         ceiling: '',
+        discs,
+        holes: holeMarks,
+        traps: trapMarks,
       }
       placeCamera()
-      for (const color of marbleColors) marbleScene.placeMarble(color, pointOn(next.start.marbles[color]!, marbleLift), true)
+      for (const color of marbleColors) {
+        marbleScene.placeMarble(color, pointOn(next.start.marbles[color]!, marbleLift), { jump: true })
+      }
     },
 
     setRotation(rotation: Quaternion) {
@@ -507,29 +614,102 @@ export function createScene(): MarbleScene {
       split(level.joints.placements, ({ normal }) => onCeiling(normal), level.joints.rest, level.joints.ceiling, ({ matrix }) => matrix)
     },
 
-    placeMarble(color: Color, position: Vector3 | undefined, jump = false) {
+    placeMarble(color: Color, position: Vector3 | undefined, { jump = false, scale = 1, spin = 0 }: MarbleLook = {}) {
       const marble = level?.marbles.get(color)
       if (!level || !marble) return
-      const { mesh } = marble
-      if (jump) mesh.quaternion.identity()
+      const { mesh, rolling } = marble
+      // The outward normal at the marble is close enough to the direction from the cube's centre.
+      const normalAt = (point: Vector3) => point.clone().subScalar(level!.size / 2)
+      if (jump) rolling.identity()
       else if (position && marble.at) {
-        // Rolling without slipping: turn about the axis across the travel by distance / radius. The outward normal
-        // at the marble is close enough to the direction from the cube's centre.
+        // Rolling without slipping: turn about the axis across the travel by distance / radius.
         const travel = position.clone().sub(marble.at)
-        const normal = marble.at.clone().subScalar(level.size / 2)
-        const axis = new Vector3().crossVectors(normal, travel)
+        const axis = new Vector3().crossVectors(normalAt(marble.at), travel)
         if (axis.lengthSq() > 1e-12) {
-          mesh.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis.normalize(), travel.length() / marbleRadius))
+          rolling.premultiply(new Quaternion().setFromAxisAngle(axis.normalize(), travel.length() / marbleRadius))
         }
       }
       marble.at = position?.clone()
-      mesh.visible = position !== undefined
-      if (position) mesh.position.copy(position)
+      const shown = position !== undefined && scale > 0
+      mesh.visible = shown
+      if (position) {
+        mesh.position.copy(position)
+        mesh.scale.setScalar(scale)
+        mesh.quaternion.copy(rolling)
+        if (spin !== 0) mesh.quaternion.premultiply(new Quaternion().setFromAxisAngle(normalAt(position).normalize(), spin))
+      }
       level.marbleOutlines.setMatrixAt(
         marble.outline,
-        position ? new Matrix4().setPosition(position) : new Matrix4().makeScale(0, 0, 0),
+        shown ? new Matrix4().makeScale(scale, scale, scale).setPosition(position) : new Matrix4().makeScale(0, 0, 0),
       )
       level.marbleOutlines.instanceMatrix.needsUpdate = true
+    },
+
+    setHoleFilled(color: Color, filled: boolean) {
+      const hole = level?.holes.get(color)
+      if (!level || !hole) return
+      level.discs.setColorAt(hole.disc, new ThreeColor(filled ? palette[color] : hole.tint))
+      level.discs.instanceColor!.needsUpdate = true
+    },
+
+    setHoleLight(color: Color, progress: number) {
+      const light = level?.holes.get(color)?.light
+      if (!light) return
+      light.visible = progress >= 0 && progress < 1
+      light.scale.setScalar(1 + 1.2 * progress)
+      light.material.opacity = 0.9 * (1 - progress)
+    },
+
+    setTrapGlow(strength: number, only?: CellId) {
+      for (const { cell, glow } of level?.traps ?? []) {
+        const shown = strength > 0 && (only === undefined || only === cell)
+        glow.visible = shown
+        glow.material.opacity = shown ? strength : 0
+        glow.scale.setScalar(1 + 0.15 * strength)
+      }
+    },
+
+    setVortex(angle: number) {
+      vortexMap.rotation = angle
+    },
+
+    setBodyScale(scale: number) {
+      pivot.scale.setScalar(scale)
+    },
+
+    setOpacity(opacity: number) {
+      canvas.style.opacity = opacity < 1 ? String(opacity) : ''
+    },
+
+    setDim(amount: number) {
+      // The filter darkens the body, the tint the transparent rest of the canvas, so the whole scene darkens alike.
+      canvas.style.filter = amount > 0 ? `brightness(${1 - 0.2 * amount})` : ''
+      canvas.style.backgroundColor = amount > 0 ? `rgb(0 0 0 / ${0.2 * amount})` : ''
+    },
+
+    setConfetti(progress: number) {
+      confetti.visible = progress >= 0 && progress < 1
+      if (!confetti.visible || !level) return
+      // A burst from the top of the body: every piece leaves at its own angle (golden angle) and speed, then falls.
+      const time = progress * confettiFlightS
+      const top = level.size * 0.6
+      const piece = new Matrix4()
+      const turn = new Quaternion()
+      const size = 1 - Math.max(0, progress - 0.7) / 0.3
+      for (let index = 0; index < confettiPieces; index++) {
+        const angle = index * 2.39996
+        const speed = level.size * (0.9 + 0.35 * (index % 4))
+        const rise = level.size * (2.2 + 0.4 * (index % 3))
+        const position = new Vector3(
+          Math.cos(angle) * speed * time,
+          top + rise * time - level.size * 3.2 * time * time,
+          Math.sin(angle) * speed * time,
+        )
+        turn.setFromAxisAngle(new Vector3(Math.cos(angle), 1, Math.sin(angle)).normalize(), angle + time * 12)
+        piece.compose(position, turn, new Vector3(size, size, size))
+        confetti.setMatrixAt(index, piece)
+      }
+      confetti.instanceMatrix.needsUpdate = true
     },
 
     render() {

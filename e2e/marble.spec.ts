@@ -25,9 +25,13 @@ async function openLevel(page: Page, number: number) {
   await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined && window.__marbleTest !== undefined)).toBe(true)
   await page.evaluate((level) => window.__gameTestControl!.openLevel(level), number)
   await expect(page.locator('.marble-level')).toHaveText(`Level ${number}`)
+  // The body appears first (BRIEF §8, start of a level); input during that animation is not taken.
+  await idle(page)
 }
 
-const idle = (page: Page) => page.waitForFunction(() => window.__marbleTest!.idle())
+function idle(page: Page) {
+  return page.waitForFunction(() => window.__marbleTest!.idle())
+}
 const state = (page: Page) => page.evaluate(() => window.__marbleTest!.state())
 const movesText = (page: Page) => page.locator('.marble-moves')
 
@@ -242,10 +246,10 @@ test('Undo returns the tip but keeps the count, Restart clears it, and the win c
   await idle(page)
   await page.keyboard.press('Backspace')
   await idle(page)
-  for (const direction of ['right', 'left'] as const) {
-    await page.keyboard.press(keys[direction])
-    await idle(page)
-  }
+  await page.keyboard.press('ArrowRight')
+  await idle(page)
+  // The winning tip: the win animation runs until the result window pauses the game.
+  await page.keyboard.press('ArrowLeft')
   await expect(completed(page).getByRole('img', { name: 'Stars: 2' })).toBeVisible()
   await expect(completed(page).getByText('Score: 3')).toBeVisible()
 })
@@ -262,6 +266,7 @@ test('a marble in a trap loses the level, and Retry starts it again', async ({ p
   await expect(lost).toBeHidden()
   await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 4')
   expect(await state(page)).toEqual(stateAfter(3, []))
+  await idle(page)
   await page.keyboard.press('ArrowDown')
   await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 4')
 })
@@ -269,7 +274,7 @@ test('a marble in a trap loses the level, and Retry starts it again', async ({ p
 test('no tip, Undo or Restart is taken after the level is won', async ({ page }) => {
   await openLevel(page, 1)
   await page.keyboard.press('ArrowDown')
-  await idle(page)
+  await page.waitForFunction(() => window.__marbleTest!.feedback().includes('gameplayStop'))
   for (const key of ['ArrowLeft', 'KeyZ', 'KeyR']) await page.keyboard.press(key)
   await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 1')
   await expect(completed(page)).toBeVisible()
