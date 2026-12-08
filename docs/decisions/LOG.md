@@ -1,0 +1,12 @@
+# Log rozhodnutí
+
+| Datum | Otázka | Rozhodnutí | Důvod | K potvrzení Petrem |
+|---|---|---|---|---|
+| 2026-12-08 | Anglický název hry (Marble Turn / Roll Cube / nechat na Petrovi) | **Marble Turn**, id a slug `marble-turn` (arbitr) | Vyhledávání nenašlo kolizi. „Roll Cube“ je generický a koliduje s „Rolling Cube“, „Roll a Cube“, „Kube Roll“ (`RESEARCH.md` §4). Id jde změnit jen do prvního vydání. | **Ano**, před nahráním na portál |
+| 2026-12-08 | Tiché slepé uličky (nevyhratelný stav bez propadnutí): vyřadit generátorem / předpočítat „stuck“ stavy / nedetekovat | **Generátor je vyřadí** (arbitr) | Hráč nikdy nezůstane v nevyhratelném stavu bez varování. Hra za běhu nic nehledá (kontrakt šablony). Data zůstanou malá. Riziko nesou viditelná propadla a hvězdy. Když u 3 kuliček nepůjde generovat, omezí se hloubka nebo počet kuliček, pravidlo se nemění. | Ne |
+| 2026-12-08 | Varianta pravidel | **Diskrétní překlopení o 90° ve 4 směrech, kuličky až na doraz, zapadnutí při průjezdu** (moje doporučení podle zadání, `CONCEPTS.md`) | Jediná varianta, kterou jde ověřit řešičem a seřadit podle obtížnosti. Velký pohyb na tah, nevratnost dává rozhodnutí, 4 gesta jsou srozumitelná. | Ano (Petr chtěl doporučení) |
+| 2026-12-08 | Jak ukázat zadní stěny | Skleněná kostka, kuličky v drážkách po povrchu, pevná kamera | Bez otáčení kamerou je vidět všech 6 stěn. Jedno pravidlo pro horní i spodní stěnu (drážka drží). Vlastní vzhled odlišný od CubeAway. | Ne |
+| 2026-12-08 | Undo a prohra | Undo zdarma a bez limitu, ale vrácené tahy se počítají do hvězd. Prohra jen propadlem. Rewind po prohře ve fázi F za odměněnou reklamu, bez reklamy 1× zdarma. | Petr chce možnost prohrát a nemá rád otravné reklamy. Undo zdarma drží hru klidnou, hvězdy dávají tahům váhu. | Ano |
+| 2026-12-08 | Pořadí kuliček při shodné výšce | Pevné pořadí `red`, `blue`, `yellow` | Jednoznačné pravidlo. Nezávislá kontrola řešičem odhalila, že první verze prototypu řadila abecedně. Data úrovní jsou přepočítaná podle BRIEF. | Ne |
+| 2026-12-08 | Technologie | Three.js 0.187.0, bez fyzikálního enginu. Výjimka z `game-stack.md` (Canvas/Phaser). | Hra je 3D. Změřeno: minimální scéna 133 KB gzip, s šablonou odhadem ~150 KB. | Ne |
+| 2026-12-08 | Obchod se vzhledy kuliček za mince | Mimo v1, k rozhodnutí po prototypu | Šablona hře nedává přístup k mincím (změna kontraktu). Je to další obrazovka a nemá vliv na ověření mechaniky. | Ano |
