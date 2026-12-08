@@ -10,7 +10,7 @@ import { canUndo, play, restart as restartAttempt, stars, startAttempt, undo as 
 import type { Attempt } from './logic/attempt.ts'
 import type { Direction } from './logic/geometry.ts'
 import { outcomeOf } from './logic/rules.ts'
-import type { Level, State, Tip } from './logic/rules.ts'
+import type { Color, Level, State, Tip } from './logic/rules.ts'
 import { levels } from './levels/index.ts'
 import { createHud } from './render/hud.ts'
 import { listen } from './render/input.ts'
@@ -26,6 +26,7 @@ import {
 } from './render/motion.ts'
 import type { Cue, Motion } from './render/motion.ts'
 import { createScene } from './render/scene.ts'
+import { createTitleScene } from './title.ts'
 
 /** A tip asked for this close to the end of the running animation waits for it instead of being dropped (§4). */
 const queueWindowMs = 150
@@ -81,6 +82,8 @@ interface Play {
   tips: Tip[]
   /** The attempt reached its outcome; nothing more is played. */
   finished: boolean
+  /** Marbles the HUD shows as sunk: a tip's marble counts once the animation sank it, not when the tip starts. */
+  sunk: Set<Color>
 }
 
 /** A motion on the game's clock; `cue` answers its cues, `done` follows its end. */
@@ -103,6 +106,7 @@ export const marbleGame: GameDefinition<null> = {
   levelCount: levels.length,
   betterScore: 'lower',
   storage: { initial: () => null, parse: () => null },
+  createTitleScene,
   create(host, services): GameInstance {
     const area = document.createElement('div')
     area.className = 'marble-game'
@@ -173,10 +177,16 @@ export const marbleGame: GameDefinition<null> = {
     const showHud = (game: Play) =>
       hud.show({
         level: game.number,
+        levelCount: levels.length,
         moves: game.attempt.moves,
+        stars: stars(game.attempt.moves, game.delivered.metrics.solutionLength),
+        goal: game.attempt.board.colors.map((color) => ({ color, sunk: game.sunk.has(color) })),
         threeStars: game.delivered.metrics.solutionLength,
         canUndo: !game.finished && canUndo(game.attempt),
       })
+    /** The marbles that are off the body in `state` and not lost: those that sank. */
+    const sunkIn = (game: Play) =>
+      new Set(game.attempt.board.colors.filter((color) => game.attempt.state.marbles[color] === undefined))
 
     /** Moves `entry` on by `delta` ms, shows it and answers the cues it passed. */
     const advance = (entry: Running, delta: number) => {
@@ -207,6 +217,10 @@ export const marbleGame: GameDefinition<null> = {
         sound('blocked')
         pulse('tap')
       } else if (cue.kind === 'sink') {
+        if (current) {
+          current.sunk.add(cue.color)
+          showHud(current)
+        }
         sound('star')
         pulse('success')
         startEffect(holeLightMotion(scene, cue.color))
@@ -283,6 +297,7 @@ export const marbleGame: GameDefinition<null> = {
       if (!game || game.finished || paused || playback || running || !canUndo(game.attempt)) return
       const after = game.attempt.state
       game.attempt = undoAttempt(game.attempt)
+      game.sunk = sunkIn(game)
       const last = game.tips.pop()!
       resetWait()
       showHud(game)
@@ -295,6 +310,7 @@ export const marbleGame: GameDefinition<null> = {
       const game = current
       if (!game || game.finished || paused || playback || running) return
       game.attempt = restartAttempt(game.attempt)
+      game.sunk = new Set()
       game.tips = []
       effects = []
       resetWait()
@@ -359,7 +375,14 @@ export const marbleGame: GameDefinition<null> = {
       running = undefined
       effects = []
       queued = undefined
-      const game: Play = { number, delivered, attempt: startAttempt(delivered.level), tips: [], finished: false }
+      const game: Play = {
+        number,
+        delivered,
+        attempt: startAttempt(delivered.level),
+        tips: [],
+        finished: false,
+        sunk: new Set(),
+      }
       current = game
       scene.build(game.attempt.board)
       showState(scene, game.attempt.state, game.attempt.board.colors)

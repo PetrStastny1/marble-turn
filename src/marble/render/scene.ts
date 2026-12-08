@@ -19,10 +19,12 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
@@ -46,22 +48,33 @@ const tubeRadius = 0.09
 const marbleRadius = 0.32
 const outlineWidth = 0.04
 const glassRounding = 0.12
+/** The floor's tint at full strength (BRIEF §9.3). */
+const floorOpacity = 0.3
 
-const palette = {
+export const palette = {
   glass: '#ffffff',
-  tube: '#8fa3bf',
+  tube: '#5468d4',
   red: '#ff4d5e',
   blue: '#2e7cf6',
   yellow: '#ffc21a',
   trap: '#1b1f2a',
   trapRim: '#6b4eff',
-  floor: '#2e7cf6',
+  floor: '#5b8cff',
+  tile: '#ffffff',
   outline: '#ffffff',
-  shadow: '#1d2433',
+  shadow: '#3a3f7a',
+  pedestal: '#ffffff',
+  pedestalBand: '#ffc9d4',
 } as const
 
+/**
+ * The stand under the cube (BRIEF §9.3), in cells: its top lies just under the marbles on the floor, its radius is a
+ * share of the cube's size. It is drawn first and writes no depth, so a turning cube is never cut by it.
+ */
+const pedestal = { gap: 0.72, radius: 0.42, height: 0.3 }
+
 /** The lighter drawing on a marble and the symbol in its hole (BRIEF §9.1, colour blindness). */
-const marbleMarks: Readonly<Record<Color, { light: string; hole: 'full' | 'bar' | 'dot' }>> = {
+export const marbleMarks: Readonly<Record<Color, { light: string; hole: 'full' | 'bar' | 'dot' }>> = {
   red: { light: '#ff4d5e', hole: 'full' },
   blue: { light: '#9cc3ff', hole: 'bar' },
   yellow: { light: '#fff1b8', hole: 'dot' },
@@ -79,8 +92,10 @@ const viewDirection = new Vector3(
 export const hudStrip = { portrait: 64, landscape: 72 }
 /** The on-screen arrows and their distance from the body's circumscribed circle (BRIEF §4). */
 export const arrowSize = 56
-export const arrowGap = 16
-const edgeMargin = 8
+export const arrowGap = 4
+const edgeMargin = 4
+/** The body's largest share of the shorter side of its area; the rest is the arrows' room (BRIEF §9.4). */
+const largestShare = 0.85
 
 /** Where the body sits on the screen, in CSS px of the host: the centre and the radius of its circumscribed sphere. */
 export interface BodyLayout {
@@ -187,8 +202,11 @@ const confettiFlightS = 0.9
 
 export interface MarbleScene {
   readonly canvas: HTMLCanvasElement
-  /** Places the body for `viewport` and returns where it is on the screen. */
-  resize(viewport: Viewport): BodyLayout
+  /**
+   * Places the body for `viewport` and returns where it is on the screen: by default in the game's area beside the
+   * HUD (BRIEF §9.4); `place` puts it elsewhere, e.g. beside the title.
+   */
+  resize(viewport: Viewport, place?: (width: number, height: number) => BodyLayout): BodyLayout
   /** Builds the grooves, holes, traps and marbles of a level and removes those of the previous level. */
   build(board: Board): void
   setRotation(rotation: Quaternion): void
@@ -252,13 +270,30 @@ export function createScene(): MarbleScene {
     return resource
   }
 
+  // The stand: a white disc with a soft coloured band round its side, so the cube does not float in the air.
+  // Material groups of a cylinder: side, top, bottom (never seen, so it gets none and is not drawn).
+  const stand = new Mesh(keep(new CylinderGeometry(1, 1.06, 1, 48)), [
+    keep(new MeshStandardMaterial({ color: palette.pedestalBand, roughness: 0.6, depthWrite: false })),
+    keep(
+      new MeshStandardMaterial({
+        color: palette.pedestal,
+        emissive: palette.pedestal,
+        emissiveIntensity: 0.35,
+        roughness: 0.5,
+        depthWrite: false,
+      }),
+    ),
+  ])
+  stand.renderOrder = -2
+  scene.add(stand)
+
   const shadow = new Mesh(
     keep(new PlaneGeometry(1, 1)),
     keep(
       new MeshBasicMaterial({
         color: palette.shadow,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.22,
         depthWrite: false,
         alphaMap: keep(
           canvasTexture(64, 64, (context) => {
@@ -273,6 +308,7 @@ export function createScene(): MarbleScene {
     ),
   )
   shadow.rotation.x = -Math.PI / 2
+  shadow.renderOrder = -1
   scene.add(shadow)
 
   const glassMaterial = keep(
@@ -287,16 +323,30 @@ export function createScene(): MarbleScene {
     }),
   )
   const edgeMaterial = keep(
-    new MeshBasicMaterial({ color: palette.glass, transparent: true, opacity: 0.55, depthWrite: false }),
+    new MeshBasicMaterial({ color: palette.glass, transparent: true, opacity: 0.85, depthWrite: false }),
   )
+  // The floor is tiled cell by cell, so it reads as the board the marbles stand on.
+  const floorTiles = keep(
+    canvasTexture(64, 64, (context) => {
+      context.fillStyle = palette.floor
+      context.fillRect(0, 0, 64, 64)
+      context.fillStyle = palette.tile
+      context.globalAlpha = 0.55
+      context.beginPath()
+      context.roundRect(5, 5, 54, 54, 12)
+      context.fill()
+    }),
+  )
+  floorTiles.wrapS = RepeatWrapping
+  floorTiles.wrapT = RepeatWrapping
   const floorMaterials = [0, 1].map(() =>
-    keep(new MeshBasicMaterial({ color: palette.floor, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide })),
+    keep(new MeshBasicMaterial({ map: floorTiles, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide })),
   )
   const floors = floorMaterials.map((material) => new Mesh(keep(new PlaneGeometry(1, 1)), material))
-  const tubeMaterial = keep(new MeshStandardMaterial({ color: palette.tube, roughness: 0.4, metalness: 0.05 }))
-  const ceilingTubeMaterial = keep(
-    new MeshStandardMaterial({ color: palette.tube, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.4 }),
-  )
+  // A little self-light keeps the grooves light and clear without outshining the marbles.
+  const tube = { color: palette.tube, emissive: palette.tube, emissiveIntensity: 0.12, roughness: 0.35, metalness: 0.05 }
+  const tubeMaterial = keep(new MeshStandardMaterial(tube))
+  const ceilingTubeMaterial = keep(new MeshStandardMaterial({ ...tube, transparent: true, opacity: 0.4 }))
   // Marks lie in layers a hair apart and are seen from both sides of the glass, so their draw order layers them,
   // not depth: outline, disc, symbol, ring. They write no depth and the marbles always pass in front.
   const markMaterial = keep(new MeshBasicMaterial({ side: DoubleSide, depthWrite: false }))
@@ -305,9 +355,20 @@ export function createScene(): MarbleScene {
   const marbleMaterials = Object.fromEntries(
     colors.map((color) => [
       color,
-      keep(new MeshStandardMaterial({ map: keep(marbleTexture(color)), roughness: 0.25, metalness: 0.1 })),
+      keep(
+        new MeshPhysicalMaterial({
+          map: keep(marbleTexture(color)),
+          roughness: 0.25,
+          metalness: 0.1,
+          // A little of its own colour as light keeps a marble bright on the shaded side too.
+          emissive: palette[color],
+          emissiveIntensity: 0.18,
+          clearcoat: 1,
+          clearcoatRoughness: 0.08,
+        }),
+      ),
     ]),
-  ) as Record<Color, MeshStandardMaterial>
+  ) as Record<Color, MeshPhysicalMaterial>
   const marbleGeometry = keep(new SphereGeometry(marbleRadius, 32, 16))
   const marbleOutlineGeometry = keep(new SphereGeometry(marbleRadius + outlineWidth, 24, 12))
 
@@ -315,8 +376,8 @@ export function createScene(): MarbleScene {
   const jointGeometry = keep(new SphereGeometry(tubeRadius, 12, 8))
   const bendGeometry = keep(new TorusGeometry(0.5 + tubeLift, tubeRadius, 10, 12, Math.PI / 2))
   const discGeometry = keep(new CircleGeometry(0.27, 32))
-  const ringGeometry = keep(new TorusGeometry(0.3, 0.045, 8, 32))
-  const markOutlineGeometry = keep(new CircleGeometry(0.3 + 0.045 + outlineWidth, 32))
+  const ringGeometry = keep(new TorusGeometry(0.3, 0.06, 8, 32))
+  const markOutlineGeometry = keep(new CircleGeometry(0.3 + 0.06 + outlineWidth, 32))
   const barGeometry = keep(new PlaneGeometry(0.42, 0.11))
   const dotGeometry = keep(new CircleGeometry(0.09, 16))
   const vortexGeometry = keep(new PlaneGeometry(0.5, 0.5))
@@ -378,8 +439,8 @@ export function createScene(): MarbleScene {
     camera.position.copy(viewDirection).multiplyScalar(sphere / Math.sin(angle))
     camera.lookAt(0, 0, 0)
     camera.aspect = width / height
-    // The body sits in the middle of its area, left of the landscape button column.
-    camera.setViewOffset(width, height, width / 2 - layout.centreX, 0, width, height)
+    // The body sits at the layout's centre: in the game, the middle of its area left of the landscape button column.
+    camera.setViewOffset(width, height, width / 2 - layout.centreX, height / 2 - layout.centreY, width, height)
     camera.updateProjectionMatrix()
   }
 
@@ -388,7 +449,7 @@ export function createScene(): MarbleScene {
   const marbleScene = {
     canvas,
 
-    resize({ width, height, pixelRatio }: Viewport): BodyLayout {
+    resize({ width, height, pixelRatio }: Viewport, place?: (width: number, height: number) => BodyLayout): BodyLayout {
       // The drawing buffer is rounded like the template's smoke test expects; three would floor it.
       const ratio = Math.min(pixelRatio, 2)
       renderer.setPixelRatio(1)
@@ -397,9 +458,9 @@ export function createScene(): MarbleScene {
       const areaWidth = orientation === 'landscape' ? width - hudStrip.landscape : width
       const areaHeight = orientation === 'portrait' ? height - 2 * hudStrip.portrait : height
       const shorter = Math.max(1, Math.min(areaWidth, areaHeight))
-      const diameter = Math.max(1, Math.min(0.7 * shorter, shorter - 2 * (arrowSize + arrowGap + edgeMargin)))
+      const diameter = Math.max(1, Math.min(largestShare * shorter, shorter - 2 * (arrowSize + arrowGap + edgeMargin)))
       viewSize = { width: Math.max(1, width), height: Math.max(1, height) }
-      layout = { orientation, centreX: areaWidth / 2, centreY: height / 2, radius: diameter / 2 }
+      layout = place?.(width, height) ?? { orientation, centreX: areaWidth / 2, centreY: height / 2, radius: diameter / 2 }
       placeCamera()
       return layout
     },
@@ -419,8 +480,13 @@ export function createScene(): MarbleScene {
       const size = next.size
       const traps = [...next.traps]
       body.position.setScalar(-size / 2)
-      shadow.scale.setScalar(size * 2.2)
-      shadow.position.y = -size * 0.75
+      const standTop = -size / 2 - pedestal.gap
+      stand.scale.set(pedestal.radius * size, pedestal.height, pedestal.radius * size)
+      stand.position.y = standTop - pedestal.height / 2
+      shadow.scale.setScalar(size * 0.95)
+      shadow.position.y = standTop + 0.01
+      floorTiles.repeat.setScalar(size - 2 * glassRounding)
+      floorTiles.offset.setScalar(glassRounding)
       const centre = new Vector3().setScalar(size / 2)
 
       const glassGeometry = new RoundedBoxGeometry(size, size, size, 3, glassRounding)
@@ -431,7 +497,7 @@ export function createScene(): MarbleScene {
       body.add(glass)
 
       // The twelve edges of the glass, a thin brighter line along each rounding.
-      const edgeGeometry = new CylinderGeometry(0.025, 0.025, size, 6, 1, true)
+      const edgeGeometry = new CylinderGeometry(0.035, 0.035, size, 6, 1, true)
       levelResources.push(edgeGeometry)
       const inset = glassRounding * (1 - Math.SQRT1_2)
       const edgeMatrices: Matrix4[] = []
@@ -590,7 +656,7 @@ export function createScene(): MarbleScene {
         const floor = floors[index]
         flatOn(normal, centre).decompose(floor.position, floor.quaternion, floor.scale)
         floor.scale.set(size - 2 * glassRounding, size - 2 * glassRounding, 1)
-        floorMaterials[index].opacity = 0.1 * share
+        floorMaterials[index].opacity = floorOpacity * share
       })
     },
 

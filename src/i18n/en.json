@@ -54,5 +54,7 @@
   "tipRight": "Tip right",
   "tipUp": "Tip up",
   "tipDown": "Tip down",
-  "undo": "Undo"
+  "undo": "Undo",
+  "levelProgress": "Level {level}/{count}",
+  "goalProgress": "Marbles in their holes: {sunk} of {total}"
 }

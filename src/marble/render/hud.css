@@ -25,6 +25,9 @@
 
 .marble-hud {
   --edge: var(--space-3);
+  /* The goal capsule: its marbles (28px, 4px apart) and 12px padding on each side; hud.ts sets the count. */
+  --goal-count: 1;
+  --goal-width: calc(var(--goal-count) * 32px - 4px + 2 * var(--space-3));
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -34,12 +37,12 @@
   pointer-events: auto;
 }
 
-/* Right of the template's pause button (12px from the edge, 48px wide). */
+/* Right of the template's pause button (12px from the edge, 48px wide), left of the goal. */
 .marble-status {
   position: absolute;
   top: max(var(--edge), env(safe-area-inset-top));
   left: calc(max(var(--edge), env(safe-area-inset-left)) + var(--hit-target) + var(--edge));
-  right: var(--edge);
+  right: calc(var(--edge) + var(--goal-width) + var(--space-2));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -48,23 +51,83 @@
   line-height: var(--leading-tight);
 }
 
+.marble-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .marble-level {
   font-size: var(--text-callout);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.marble-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.marble-stars .icon {
+  width: 16px;
+  height: 16px;
+  fill: var(--star-empty);
+  stroke: none;
+}
+
+.marble-stars .icon.earned {
+  fill: var(--star);
+  stroke: var(--star-outline);
+  stroke-width: 1.5;
+}
+
+/* The goal: a capsule with one marble per colour, top right on portrait screens. */
+.marble-goal {
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--hit-target);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--material-sheet);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+}
+
+.marble-chip {
+  width: 28px;
+  height: 28px;
+}
+
+.marble-chip[data-sunk='true'] {
+  transform: scale(0.86);
 }
 
 .marble-moves {
   font-size: var(--text-subhead);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: var(--label-secondary);
+  color: var(--label);
 }
 
-/* Landscape: under the pause button, clear of the left arrow. */
+/* Landscape: under the pause button, clear of the left arrow, and the goal under them. */
 .marble-hud[data-orientation='landscape'] .marble-status {
   top: calc(max(var(--edge), env(safe-area-inset-top)) + var(--hit-target) + var(--space-2));
   left: max(var(--edge), env(safe-area-inset-left));
   right: auto;
   min-height: 0;
+}
+
+.marble-hud[data-orientation='landscape'] .marble-goal {
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 2 * var(--hit-target) + var(--space-4));
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: auto;
 }
 
 .marble-buttons {
@@ -113,7 +176,7 @@
 }
 
 .marble-button:disabled {
-  opacity: 0.35;
+  opacity: 0.5;
   cursor: default;
 }
 

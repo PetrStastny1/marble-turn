@@ -41,6 +41,7 @@ Každý worktree a každý souběžný běh má vlastní `PORT` a `E2E_PORT`. P�
 - `src/marble/logic/`: pravidla hry (kostka, sousední pole, tah, gravitace, výhra/prohra, Undo/Restart, hvězdy). Čistý TypeScript bez Three.js, DOM, času a náhody.
 - `src/marble/index.ts`: hra podle kontraktu (`marbleGame`), pokus o úroveň, fronta tahu, přehrání řešení.
 - `src/marble/render/`: Three.js scéna, animace, vstup a HUD.
+- `src/marble/title.ts`: scéna za titulní obrazovkou (`createTitleScene`, spec R7 šablony): kostka úrovně 6 přehrává své řešení.
 - `src/marble/levels/levels.json`: dodané úrovně, zapisuje jen `npm run levels:prototype`; hra je čte přes `src/marble/levels/index.ts`.
 - `src/dev/` + `sounds.html`: jen pro vývoj, do buildu se nedostanou.
 - `tools/marble/`: `LevelGame` hry (`marbleLevelGame`), zápis úrovní prototypu a jejich test.
@@ -80,6 +81,7 @@ Styl kódu podle Parcel Pull: bez středníků, jednoduché uvozovky, 2 mezery, 
 - Texty hráči jen z `src/i18n`, nikdy natvrdo v kódu. Obě jazykové verze mají stejné klíče.
 - Testovací háčky (`window.__gameTestPlatform` a další z `docs/plan/API.md`) jen za `import.meta.env.DEV`. Produkční build je nesmí obsahovat.
 - Háček hry `window.__marbleTest` (`MarbleTestHook` v `src/marble/index.ts`): jen v dev buildu, nastaví ho `create` a smaže `destroy`. E2E (`e2e/marble.spec.ts`) z něj čte `idle()` (neběží animace ani nečeká tah), `remainingMs()` (zbývající čas běžící animace podle herních hodin), `state()` (stav pokusu podle pravidel), `drawCalls()` (draw cally posledního snímku), `waitedMs()` (jak dlouho úroveň čeká na hráče od poslední akce, podle herních hodin; učení §6) a `feedback()` (o co hra v pořadí požádala šablonu a co ukázala: `sound <efekt>`, `haptic <vzor>`, `gameplayStart`, `gameplayStop`, `trapFlash`). Hru jím nic neřídí; úroveň otevírá `__gameTestControl`.
+- Háček titulní scény `window.__marbleTitleTest` (`MarbleTitleTestHook` v `src/marble/title.ts`): jen v dev buildu, nastaví ho `createTitleScene` a zůstává (šablona scénu nikdy neruší). E2E z něj čte `tips()` (kolik překlopení scéna od vytvoření začala, počítá dál i přes opakování řešení) a `frames()` (kolik animačních snímků scéna od vytvoření proběhla).
 - `sounds.html` a `src/dev/` jen v dev serveru.
 
 ## Diffy pro review
@@ -89,6 +91,10 @@ Vynech generované a binární soubory: `package-lock.json`, `dist/`, `release/`
 ```bash
 git diff main -- . ':(exclude)package-lock.json' ':(exclude)*.png' ':(exclude)*.jpg' ':(exclude)*.webp' ':(exclude)*.svg' ':(exclude)*.mp3' ':(exclude)*.ogg' ':(exclude)*.woff2' ':(exclude)*.mp4'
 ```
+
+## Vzhled
+
+- Srovnání se schválenými hrami a z něj plynoucí pravidla vzhledu: `docs/design/COMPARISON.md`; paleta a scéna `docs/game/BRIEF.md` §9. Obal pro portály: `docs/design/cover/`. Kontrolní snímky A8: `docs/game/prototype-screens/` se seznamem `CHECKLIST.md`.
 
 ## Prostředí
 
