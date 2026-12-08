@@ -2,8 +2,6 @@
 // tools import only rules and level data, never `src/<game>/index.ts`: the tools run in plain Node, where a game's
 // rendering (Three.js, models, `?url` assets) cannot load.
 
-import { levels as demoLevels } from '../../src/demo/levels/index.ts'
-import { demoCampaign } from '../../src/demo/levels/campaign.ts'
 import type { CampaignSettings } from './campaign.ts'
 
 export interface RegisteredCampaign {
@@ -12,4 +10,6 @@ export interface RegisteredCampaign {
   levelCount: number
 }
 
-export const campaigns: readonly RegisteredCampaign[] = [{ settings: demoCampaign, levelCount: demoLevels.length }]
+// Phase P delivers the six fixed prototype levels, written by `npm run levels:prototype` and verified by
+// tools/marble/levels.test.ts; the generated campaign joins this list in phase F (docs/game/BRIEF.md §5.3).
+export const campaigns: readonly RegisteredCampaign[] = []

@@ -1,0 +1,274 @@
+// Marble Turn through the real page: swipes, keys, the on-screen arrows and buttons, the result windows of the
+// template and saved progress. The game's dev hook `window.__marbleTest` (AGENTS.md) tells when an animation ended
+// and what state the rules reached; the expected states come from the same rules.
+
+import type { Page } from '@playwright/test'
+import levels from '../src/marble/levels/levels.json' with { type: 'json' }
+import { play, startAttempt } from '../src/marble/logic/attempt.ts'
+import type { Direction } from '../src/marble/logic/geometry.ts'
+import type { Level, State } from '../src/marble/logic/rules.ts'
+import { expect, profile, profileKey, test } from './support/shell.ts'
+
+const keys: Record<Direction, string> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }
+const arrowNames: Record<Direction, string> = { up: 'Tip up', down: 'Tip down', left: 'Tip left', right: 'Tip right' }
+
+/** The state the rules reach after `moves` from the start of level `number`. */
+function stateAfter(number: number, moves: readonly Direction[]): State {
+  let attempt = startAttempt(levels[number - 1].level as Level)
+  for (const direction of moves) attempt = play(attempt, direction).attempt
+  return attempt.state
+}
+
+async function openLevel(page: Page, number: number) {
+  await page.goto('/')
+  await expect(page.locator('.game-host canvas')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined && window.__marbleTest !== undefined)).toBe(true)
+  await page.evaluate((level) => window.__gameTestControl!.openLevel(level), number)
+  await expect(page.locator('.marble-level')).toHaveText(`Level ${number}`)
+}
+
+const idle = (page: Page) => page.waitForFunction(() => window.__marbleTest!.idle())
+const state = (page: Page) => page.evaluate(() => window.__marbleTest!.state())
+const movesText = (page: Page) => page.locator('.marble-moves')
+
+/** The middle of the body: halfway between the left and right arrows, clear of every button. */
+async function bodyCentre(page: Page) {
+  const left = await page.getByRole('button', { name: 'Tip left' }).boundingBox()
+  const right = await page.getByRole('button', { name: 'Tip right' }).boundingBox()
+  expect(left && right).toBeTruthy()
+  return { x: (left!.x + right!.x + right!.width) / 2, y: left!.y + left!.height / 2 }
+}
+
+async function mouseSwipe(page: Page, dx: number, dy: number, { holdMs = 0, steps = 4, from }: SwipeOptions = {}) {
+  const { x, y } = from ?? (await bodyCentre(page))
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  if (holdMs > 0) await page.waitForTimeout(holdMs)
+  await page.mouse.move(x + dx, y + dy, { steps })
+  await page.mouse.up()
+}
+
+/**
+ * A finger swipe. Chromium gets real touch input through the DevTools protocol; WebKit's Playwright driver has no
+ * touch move, so there the same pointer events a finger produces (`pointerType: 'touch'`) are dispatched.
+ */
+async function touchSwipe(page: Page, browserName: string, dx: number, dy: number) {
+  const { x, y } = await bodyCentre(page)
+  const points = [0, 0.25, 0.5, 0.75, 1].map((share) => ({ x: x + dx * share, y: y + dy * share }))
+  if (browserName === 'chromium') {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] })
+    for (const point of points.slice(1)) await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] })
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    return
+  }
+  await page.locator('.marble-game').evaluate((area, path) => {
+    const event = (type: string, { x, y }: { x: number; y: number }) =>
+      new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, clientX: x, clientY: y })
+    area.dispatchEvent(event('pointerdown', path[0]))
+    for (const point of path.slice(1)) area.dispatchEvent(event('pointermove', point))
+    area.dispatchEvent(event('pointerup', path[path.length - 1]))
+  }, points)
+}
+
+interface SwipeOptions {
+  /** Time between pressing and moving. */
+  holdMs?: number
+  steps?: number
+  from?: { x: number; y: number }
+}
+
+const completed = (page: Page) => page.getByRole('dialog', { name: 'Level complete' })
+
+test('the cube is drawn with WebGL within the draw call budget', async ({ page }) => {
+  await openLevel(page, 6)
+  // Level 6 has the most objects: two marbles, two holes with their symbols, a trap and the most grooves.
+  const calls = await page.evaluate(() => window.__marbleTest!.drawCalls())
+  expect(calls).toBeGreaterThan(0)
+  expect(calls).toBeLessThanOrEqual(30)
+})
+
+test('level 1 is won with a mouse swipe', async ({ page }) => {
+  await openLevel(page, 1)
+  await mouseSwipe(page, 0, 80)
+  await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+  await expect(completed(page).getByText('Score: 1')).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+
+  test('level 1 is won with a finger swipe', async ({ page, browserName }) => {
+    await openLevel(page, 1)
+    await touchSwipe(page, browserName, 0, 80)
+    await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+  })
+})
+
+test('level 2 is won with the keyboard', async ({ page }) => {
+  await openLevel(page, 2)
+  for (const direction of levels[1].solution as Direction[]) {
+    await idle(page)
+    await page.keyboard.press(keys[direction])
+  }
+  await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+})
+
+test('level 3 is won with the arrows on the screen', async ({ page }) => {
+  await openLevel(page, 3)
+  for (const direction of levels[2].solution as Direction[]) {
+    await idle(page)
+    await page.getByRole('button', { name: arrowNames[direction] }).click()
+  }
+  await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+})
+
+test('three quick swipes make at most two tips', async ({ page }) => {
+  await openLevel(page, 2)
+  const from = await bodyCentre(page)
+  // Back to back in one step each: headless Chromium spends a frame on every mouse event, and all three swipes have to
+  // land within the first tip's animation.
+  for (let swipe = 0; swipe < 3; swipe++) await mouseSwipe(page, 60, 0, { steps: 1, from })
+  await idle(page)
+  const made = Number(/Moves: (\d+)/.exec((await movesText(page).textContent()) ?? '')?.[1])
+  expect(made).toBeGreaterThanOrEqual(1)
+  expect(made).toBeLessThanOrEqual(2)
+  expect(await state(page)).toEqual(stateAfter(2, Array.from({ length: made }, () => 'right' as const)))
+})
+
+test('a tip asked for in the last 150 ms of an animation plays right after it', async ({ page }) => {
+  await openLevel(page, 2)
+  // The first tip of level 2 rolls the marble: 240 ms turn, then (cells + 1) cell times of at most 70 ms.
+  const cells = play(startAttempt(levels[1].level as Level), 'right').tip.rolls[0].path.length - 1
+  const durationMs = 240 + (cells + 1) * Math.min(70, 600 / (cells + 1))
+  await page.evaluate((askAt) => {
+    const press = (code: string) => window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }))
+    press('ArrowRight')
+    setTimeout(() => press('ArrowLeft'), askAt)
+  }, durationMs - 100)
+  await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+})
+
+test('a swipe tips only from 24 px within 700 ms', async ({ page }) => {
+  await openLevel(page, 2)
+  await mouseSwipe(page, 23, 0)
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 2')
+  await mouseSwipe(page, 24, 0, { holdMs: 750 })
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 2')
+  await mouseSwipe(page, 24, 0)
+  await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 2')
+  await idle(page)
+  expect(await state(page)).toEqual(stateAfter(2, ['right']))
+})
+
+test('Undo returns the tip but keeps the count, Restart clears it, and the win counts every move for the stars', async ({ page }) => {
+  await openLevel(page, 2)
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 2')
+  await expect(undo).toBeDisabled()
+
+  await page.keyboard.press('ArrowRight')
+  await idle(page)
+  expect(await state(page)).toEqual(stateAfter(2, ['right']))
+  await undo.click()
+  await idle(page)
+  expect(await state(page)).toEqual(stateAfter(2, []))
+  await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 2')
+  await expect(undo).toBeDisabled()
+
+  await page.keyboard.press('ArrowLeft')
+  await idle(page)
+  await page.keyboard.press('KeyZ')
+  await idle(page)
+  await expect(movesText(page)).toHaveText('Moves: 2 · ★★★ 2')
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 2')
+  expect(await state(page)).toEqual(stateAfter(2, []))
+
+  // 3 moves for a 2-move level: 2 stars (BRIEF §7: up to 2 + max(2, 1) moves).
+  await page.keyboard.press('ArrowUp')
+  await idle(page)
+  await page.keyboard.press('KeyR')
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 2')
+  await page.keyboard.press('ArrowLeft')
+  await idle(page)
+  await page.keyboard.press('Backspace')
+  await idle(page)
+  for (const direction of ['right', 'left'] as const) {
+    await page.keyboard.press(keys[direction])
+    await idle(page)
+  }
+  await expect(completed(page).getByRole('img', { name: 'Stars: 2' })).toBeVisible()
+  await expect(completed(page).getByText('Score: 3')).toBeVisible()
+})
+
+test('a marble in a trap loses the level, and Retry starts it again', async ({ page }) => {
+  expect(stateAfter(3, ['down', 'up']).lost).toBe(true)
+  await openLevel(page, 3)
+  await page.keyboard.press('ArrowDown')
+  await idle(page)
+  await page.keyboard.press('ArrowUp')
+  const lost = page.getByRole('dialog', { name: 'Marble lost' })
+  await expect(lost).toBeVisible()
+  await lost.getByRole('button', { name: 'Retry' }).click()
+  await expect(lost).toBeHidden()
+  await expect(movesText(page)).toHaveText('Moves: 0 · ★★★ 4')
+  expect(await state(page)).toEqual(stateAfter(3, []))
+  await page.keyboard.press('ArrowDown')
+  await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 4')
+})
+
+test('no tip, Undo or Restart is taken after the level is won', async ({ page }) => {
+  await openLevel(page, 1)
+  await page.keyboard.press('ArrowDown')
+  await idle(page)
+  for (const key of ['ArrowLeft', 'KeyZ', 'KeyR']) await page.keyboard.press(key)
+  await expect(movesText(page)).toHaveText('Moves: 1 · ★★★ 1')
+  await expect(completed(page)).toBeVisible()
+})
+
+test('the solution of level 6 plays itself to the win, and the result leads to the level select', async ({ page }) => {
+  const stored = JSON.stringify(profile({ unlockedLevel: 6 }))
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [profileKey, stored])
+  await page.goto('/')
+  await expect.poll(() => page.evaluate(() => window.__gameTestControl !== undefined)).toBe(true)
+  await page.evaluate(() => window.__gameTestControl!.openLevel(6))
+  await page.evaluate(() => window.__gameTestControl!.playSolution())
+  await expect(completed(page).getByRole('img', { name: 'Stars: 3' })).toBeVisible()
+  await expect(completed(page).getByRole('button', { name: 'Next level' })).toHaveCount(0)
+  await completed(page).getByRole('button', { name: 'Levels' }).click()
+  await expect(page.getByRole('region', { name: 'Select a level' })).toBeVisible()
+})
+
+test('progress stays after reloading: level 1 keeps its stars and level 2 is open', async ({ page }) => {
+  await openLevel(page, 1)
+  await page.keyboard.press('ArrowDown')
+  await expect(completed(page)).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: 'Levels' }).click()
+  await expect(page.getByRole('button', { name: 'Level 1, stars: 3' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Level 2', exact: true })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Level 3, locked' })).toBeVisible()
+})
+
+test('the arrows stand around the body, clear of the HUD, at the smallest supported size', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await openLevel(page, 1)
+  const host = (await page.locator('.game-host').boundingBox())!
+  const boxes = await Promise.all(
+    [...Object.values(arrowNames), 'Undo', 'Restart'].map(async (name) => (await page.getByRole('button', { name }).boundingBox())!),
+  )
+  for (const box of boxes) {
+    expect(box.x).toBeGreaterThanOrEqual(host.x)
+    expect(box.y).toBeGreaterThanOrEqual(host.y)
+    expect(box.x + box.width).toBeLessThanOrEqual(host.x + host.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(host.y + host.height)
+  }
+  const [up, down, left, right] = boxes
+  expect(up.width).toBe(56)
+  // Opposite arrows are equally far from the body's centre.
+  expect(Math.abs(up.y + down.y + down.height - (left.y + left.height / 2) * 2)).toBeLessThan(1)
+  expect(Math.abs(left.x + right.x + right.width - (up.x + up.width / 2) * 2)).toBeLessThan(1)
+  const status = (await page.locator('.marble-status').boundingBox())!
+  expect(status.y + status.height).toBeLessThanOrEqual(up.y)
+})

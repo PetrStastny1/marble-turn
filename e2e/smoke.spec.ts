@@ -55,7 +55,7 @@ test('the development control opens a level and plays its solution to the end', 
   await page.evaluate(() => window.__gameTestControl!.openLevel(1))
 
   // `playSolution` is optional: a game without it must be refused, not fail. That the playback really wins the level
-  // is checked against the game's own board in e2e/demo.spec.ts.
+  // is checked against the game itself in e2e/marble.spec.ts.
   const playback = await page.evaluate(() =>
     window.__gameTestControl!.playSolution().then(
       () => 'played',

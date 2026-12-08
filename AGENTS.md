@@ -39,9 +39,9 @@ Každý worktree a každý souběžný běh má vlastní `PORT` a `E2E_PORT`. P�
 - `src/shell/`, `src/styles/`: rám, pozadí, obrazovky a okna šablony, tokeny.
 - `src/game/`: kontrakt herní vrstvy a výběr hry (`index.ts`).
 - `src/marble/logic/`: pravidla hry (kostka, sousední pole, tah, gravitace, výhra/prohra, Undo/Restart, hvězdy). Čistý TypeScript bez Three.js, DOM, času a náhody.
-- `src/marble/render/`: Three.js scéna, animace, vstup a HUD (od WP2).
-- `src/marble/levels/levels.json`: dodané úrovně, zapisuje jen `npm run levels:prototype`.
-- `src/demo/`: ukázková hra šablony, aktivní do náhrady hrou (WP2).
+- `src/marble/index.ts`: hra podle kontraktu (`marbleGame`), pokus o úroveň, fronta tahu, přehrání řešení.
+- `src/marble/render/`: Three.js scéna, animace, vstup a HUD.
+- `src/marble/levels/levels.json`: dodané úrovně, zapisuje jen `npm run levels:prototype`; hra je čte přes `src/marble/levels/index.ts`.
 - `src/dev/` + `sounds.html`: jen pro vývoj, do buildu se nedostanou.
 - `tools/marble/`: `LevelGame` hry (`marbleLevelGame`), zápis úrovní prototypu a jejich test.
 - `tools/levels/`: obecný řešič, generátor, řazení a ověření úrovní. `tools/release/`: portálové buildy, kontrola balíčku, videa a snímky.
@@ -56,7 +56,7 @@ Každý worktree a každý souběžný běh má vlastní `PORT` a `E2E_PORT`. P�
 | `src/i18n/contract.ts` | `src/i18n/` |
 | `src/audio/contract.ts` | `src/audio/` |
 | `src/haptics/contract.ts` | `src/haptics/` |
-| `src/game/contract.ts` | hra (`src/demo/`, od WP2 `src/marble/`) |
+| `src/game/contract.ts` | hra (`src/marble/`) |
 | `tools/levels/contract.ts` | `tools/levels/` a hra (`tools/marble/`) |
 
 Kontrakty šablony a `docs/plan/API.md` se v tomto repozitáři nemění. Když kontrakt nestačí, balíček se zastaví, zapíše požadavek do `docs/plan/TEMPLATE-REQUESTS.md` a vrátí ho manažerovi. Sdílenou konfiguraci (`package.json`, `.github/`, `vite.config.ts`, `tsconfig.json`, `playwright.config.ts`) mění jen balíček, kterému to plán dovolí.
@@ -65,7 +65,7 @@ Kontrakty šablony a `docs/plan/API.md` se v tomto repozitáři nemění. Když 
 
 - `src/game/contract.ts`: podoba kontraktu – typy s dokumentací chování, žádná implementace.
 - `src/marble/logic/`: podoba herní logiky – exportované typy s doc-komentáři, čisté funkce, unit testy pravidel vedle kódu.
-- `src/demo/index.ts`: nejmenší hra podle kontraktu, vlastní `<canvas>`, ostré vykreslení podle `pixelRatio`.
+- `src/marble/index.ts`: hra podle kontraktu, vlastní `<canvas>` s WebGL, vykreslení jen při změně a s `pixelRatio` nejvýš 2.
 - `src/config.test.ts`, `src/i18n/catalog.test.ts`: unit testy přes `node:test` nad skutečnými daty.
 - `e2e/smoke.spec.ts`: e2e přes skutečnou stránku, přístupné lokátory, žádné chyby v konzoli.
 
@@ -79,6 +79,7 @@ Styl kódu podle Parcel Pull: bez středníků, jednoduché uvozovky, 2 mezery, 
 - Šablona do herního hostu nic nevkládá a nečte ho.
 - Texty hráči jen z `src/i18n`, nikdy natvrdo v kódu. Obě jazykové verze mají stejné klíče.
 - Testovací háčky (`window.__gameTestPlatform` a další z `docs/plan/API.md`) jen za `import.meta.env.DEV`. Produkční build je nesmí obsahovat.
+- Háček hry `window.__marbleTest` (`MarbleTestHook` v `src/marble/index.ts`): jen v dev buildu, nastaví ho `create` a smaže `destroy`. E2E (`e2e/marble.spec.ts`) z něj čte `idle()` (neběží animace ani nečeká tah), `state()` (stav pokusu podle pravidel) a `drawCalls()` (draw cally posledního snímku). Hru jím nic neřídí; úroveň otevírá `__gameTestControl`.
 - `sounds.html` a `src/dev/` jen v dev serveru.
 
 ## Diffy pro review

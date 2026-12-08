@@ -24,7 +24,7 @@
   "resume": "Pokračovat ve hře",
   "restart": "Začít znovu",
   "levelComplete": "Úroveň splněna",
-  "levelFailed": "Úroveň nevyšla",
+  "levelFailed": "Kulička spadla",
   "nextLevel": "Další úroveň",
   "replay": "Hrát znovu",
   "dailyRewardTitle": "Denní odměna",
@@ -48,5 +48,11 @@
   "best": "Nejlepší: {best}",
   "coinsEarned": "Získané mince: {coins}",
   "day": "Den {day}",
-  "dailyRewardDouble": "Zdvojnásobit za reklamu"
+  "dailyRewardDouble": "Zdvojnásobit za reklamu",
+  "gameMoves": "Tahy: {moves} · ★★★ {limit}",
+  "tipLeft": "Překlopit doleva",
+  "tipRight": "Překlopit doprava",
+  "tipUp": "Překlopit nahoru",
+  "tipDown": "Překlopit dolů",
+  "undo": "Vrátit tah"
 }
