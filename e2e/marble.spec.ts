@@ -542,28 +542,41 @@ test('the game\'s buttons are icon buttons with a name and at least a 48 px targ
 
 test.describe('the title scene', () => {
   const returning = { today: '2026-12-01' as const, stored: profile({ results: { 1: { stars: 3, best: 1 } }, unlockedLevel: 2 }) }
-  const sceneShot = (page: Page) => page.locator('.title-scene canvas').screenshot()
+  const titleScene = (page: Page) =>
+    page.evaluate(() => window.__marbleTitleTest && { tips: window.__marbleTitleTest.tips(), frames: window.__marbleTitleTest.frames() })
+  /** Lets the page run `count` animation frames, so a scene that still animates would count some. */
+  const pageFrames = (page: Page, count: number) =>
+    page.evaluate(
+      (count) =>
+        new Promise<void>((done) => {
+          let left = count
+          const next = () => (--left <= 0 ? done() : requestAnimationFrame(next))
+          requestAnimationFrame(next)
+        }),
+      count,
+    )
 
-  test('the cube tips beside the title and the scene hides once a level is played', async ({ page }) => {
+  test('the cube tips beside the title, and the scene stops once a level is played', async ({ page }) => {
     await openShell(page, returning)
-    const canvas = page.locator('.title-scene canvas')
-    await expect(canvas).toBeVisible()
-    const first = await sceneShot(page)
-    // One tip every 1.6 s.
-    await expect.poll(async () => (await sceneShot(page)).equals(first), { timeout: 5000 }).toBe(false)
+    await expect(page.locator('.title-scene canvas')).toBeVisible()
+    // One tip every 1.6 s of the scene's clock; frames over 50 ms slow it down on a slow machine, hence the wait.
+    await expect.poll(async () => (await titleScene(page))?.tips ?? 0, { timeout: 20_000 }).toBeGreaterThanOrEqual(2)
     await page.getByRole('button', { name: 'Play' }).click()
     await expect(page.locator('.marble-level')).toHaveText(`Level 2/${levels.length}`)
-    await expect(canvas).toBeHidden()
+    await expect(page.locator('.title-scene canvas')).toBeHidden()
+    const paused = await titleScene(page)
+    await pageFrames(page, 10)
+    expect(await titleScene(page)).toEqual(paused)
   })
 
   test.describe('with reduced motion', () => {
     test.use({ reducedMotion: 'reduce' })
-    test('the cube stands still', async ({ page }) => {
+    test('the cube stands still: no tip and no animation frame', async ({ page }) => {
       await openShell(page, returning)
       await expect(page.locator('.title-scene canvas')).toBeVisible()
-      const first = await sceneShot(page)
-      await page.waitForTimeout(2000)
-      expect((await sceneShot(page)).equals(first)).toBe(true)
+      await expect.poll(() => titleScene(page)).toBeDefined()
+      await pageFrames(page, 30)
+      expect(await titleScene(page)).toEqual({ tips: 0, frames: 0 })
     })
   })
 })

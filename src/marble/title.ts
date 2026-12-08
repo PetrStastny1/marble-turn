@@ -43,9 +43,24 @@ function aboveName(width: number, height: number): BodyLayout {
   return { orientation, centreX: width / 2, centreY: nameTop - floorBelow * radius, radius }
 }
 
+/** Development builds only: what the e2e tests read from the title scene (described in AGENTS.md). */
+export interface MarbleTitleTestHook {
+  /** Tips the scene has started since it was created; it counts on across restarts of the solution. */
+  tips(): number
+  /** Animation frames the scene has run since it was created. */
+  frames(): number
+}
+
+declare global {
+  interface Window {
+    /** Set once the title scene exists, in development builds only. The template never destroys the scene. */
+    __marbleTitleTest?: MarbleTitleTestHook
+  }
+}
+
 export function createTitleScene(host: HTMLElement, services: Pick<GameServices<null>, 'prefersReducedMotion'>): TitleScene {
   const scene = createScene()
-  scene.canvas.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%'
+  scene.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
   host.append(scene.canvas)
 
   const delivered = levels[levels.length - 1]
@@ -61,6 +76,8 @@ export function createTitleScene(host: HTMLElement, services: Pick<GameServices<
   let visible = true
   /** The title screen shows: between `resume` and `pause`. */
   let shown = false
+  let tips = 0
+  let frames = 0
 
   const startOver = () => {
     attempt = startAttempt(delivered.level)
@@ -80,6 +97,7 @@ export function createTitleScene(host: HTMLElement, services: Pick<GameServices<
     const delta = lastFrameTime === undefined ? 0 : Math.min(time - lastFrameTime, longestFrameMs)
     lastFrameTime = time
     clock += delta
+    frames++
     if (motion) {
       elapsed = Math.min(elapsed + delta, motion.duration)
       motion.show(elapsed)
@@ -92,6 +110,7 @@ export function createTitleScene(host: HTMLElement, services: Pick<GameServices<
         const before = attempt.state
         const result = play(attempt, solution[step++])
         attempt = result.attempt
+        tips++
         run(tipMotion(scene, before, result.tip, paceFor(false)))
         wait = step < solution.length ? tipEveryMs : tipEveryMs + restartAfterMs
       } else {
@@ -117,11 +136,13 @@ export function createTitleScene(host: HTMLElement, services: Pick<GameServices<
     } else stop()
   }
 
+  if (import.meta.env.DEV) window.__marbleTitleTest = { tips: () => tips, frames: () => frames }
+
   return {
     resize(viewport) {
       const layout = scene.resize(viewport, aboveName)
       visible = layout.radius >= smallestRadius
-      scene.canvas.hidden = !visible
+      scene.canvas.style.display = visible ? 'block' : 'none'
       scene.render()
       animate()
     },
