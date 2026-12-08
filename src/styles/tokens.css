@@ -81,7 +81,7 @@
   /* Panels over the backdrop: translucent with a blur, so any backdrop picture keeps the text readable */
   --material-sheet: rgb(255 255 255 / 0.8);
   --material-blur: saturate(180%) blur(24px);
-  --backdrop-fallback: #f1f3fd;
+  --backdrop-fallback: #ebebef;
   /* Dims the screen behind a window */
   --scrim: rgb(0 0 0 / 0.32);
 }

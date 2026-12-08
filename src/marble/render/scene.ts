@@ -53,7 +53,7 @@ const floorOpacity = 0.3
 
 export const palette = {
   glass: '#ffffff',
-  tube: '#8ea6ec',
+  tube: '#5468d4',
   red: '#ff4d5e',
   blue: '#2e7cf6',
   yellow: '#ffc21a',
@@ -92,8 +92,10 @@ const viewDirection = new Vector3(
 export const hudStrip = { portrait: 64, landscape: 72 }
 /** The on-screen arrows and their distance from the body's circumscribed circle (BRIEF §4). */
 export const arrowSize = 56
-export const arrowGap = 16
-const edgeMargin = 8
+export const arrowGap = 4
+const edgeMargin = 4
+/** The body's largest share of the shorter side of its area; the rest is the arrows' room (BRIEF §9.4). */
+const largestShare = 0.85
 
 /** Where the body sits on the screen, in CSS px of the host: the centre and the radius of its circumscribed sphere. */
 export interface BodyLayout {
@@ -342,7 +344,7 @@ export function createScene(): MarbleScene {
   )
   const floors = floorMaterials.map((material) => new Mesh(keep(new PlaneGeometry(1, 1)), material))
   // A little self-light keeps the grooves light and clear without outshining the marbles.
-  const tube = { color: palette.tube, emissive: palette.tube, emissiveIntensity: 0.25, roughness: 0.35, metalness: 0.05 }
+  const tube = { color: palette.tube, emissive: palette.tube, emissiveIntensity: 0.12, roughness: 0.35, metalness: 0.05 }
   const tubeMaterial = keep(new MeshStandardMaterial(tube))
   const ceilingTubeMaterial = keep(new MeshStandardMaterial({ ...tube, transparent: true, opacity: 0.4 }))
   // Marks lie in layers a hair apart and are seen from both sides of the glass, so their draw order layers them,
@@ -456,7 +458,7 @@ export function createScene(): MarbleScene {
       const areaWidth = orientation === 'landscape' ? width - hudStrip.landscape : width
       const areaHeight = orientation === 'portrait' ? height - 2 * hudStrip.portrait : height
       const shorter = Math.max(1, Math.min(areaWidth, areaHeight))
-      const diameter = Math.max(1, Math.min(0.7 * shorter, shorter - 2 * (arrowSize + arrowGap + edgeMargin)))
+      const diameter = Math.max(1, Math.min(largestShare * shorter, shorter - 2 * (arrowSize + arrowGap + edgeMargin)))
       viewSize = { width: Math.max(1, width), height: Math.max(1, height) }
       layout = place?.(width, height) ?? { orientation, centreX: areaWidth / 2, centreY: height / 2, radius: diameter / 2 }
       placeCamera()

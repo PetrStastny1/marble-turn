@@ -496,6 +496,8 @@ test.describe('goal and progress in the HUD (BRIEF §9.4)', () => {
   })
 
   test('every marble of the level shows in the goal in its colour and turns into a tick when it sinks', async ({ page }) => {
+    // The nine tips of level 6 take about 8 s of the game's clock, more on a slow machine (see the playback test).
+    test.slow()
     await openLevel(page, 6)
     await expect(goal(page, 0, 2)).toBeVisible()
     const chips = page.locator('.marble-goal .marble-chip')

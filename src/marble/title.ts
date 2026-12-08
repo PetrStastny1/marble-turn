@@ -1,5 +1,5 @@
 // The scene behind the title screen (docs/specs/game-contract/spec.md R7, BRIEF §10): the glass cube of the last
-// prototype level plays its solution in a loop beside the title, one tip every 1.6 s, and starts again after the win.
+// prototype level plays its solution in a loop above the title's name, one tip every 1.6 s, and starts again after the win.
 // With reduced motion it shows the start of the level and draws nothing more.
 
 import type { GameServices, TitleScene } from '../game/contract.ts'
@@ -16,24 +16,31 @@ const tipEveryMs = 1600
 const restartAfterMs = 1200
 const longestFrameMs = 50
 const vortexTurnMs = 4000
-/** The title's column (shell: `.title-sheet`, at most 560 px wide) stays clear of the cube. */
-const titleColumn = 560
-/** Approximate height of the title's name and buttons on a portrait screen; the cube goes above them. */
-const titleBlock = 400
 /** Below this radius the cube would be a speck: the scene then draws nothing. */
 const smallestRadius = 40
 
 /**
- * Landscape: in the middle of the free space left of the title's column. Portrait: above the title. The radius is
- * that of the body's circumscribed sphere; the stand below it takes about another half of it.
+ * Where the shell's title puts the game's name (`.title-sheet`, centred in the screen): its centre lies this far above
+ * the screen's middle, and its text is this tall. Short landscape screens (height up to 520 px) use a smaller title.
  */
-function besideTitle(width: number, height: number): BodyLayout {
-  if (width >= height) {
-    const free = (width - Math.min(width, titleColumn)) / 2
-    return { orientation: 'landscape', centreX: free / 2, centreY: height * 0.46, radius: Math.min(free * 0.4, height * 0.28) }
-  }
-  const free = (height - titleBlock) / 2
-  return { orientation: 'portrait', centreX: width / 2, centreY: free * 0.45, radius: Math.min(width * 0.3, free * 0.34) }
+const titleName = { regular: { above: 58, height: 60 }, short: { above: 33, height: 48 } }
+const topMargin = 8
+/**
+ * In units of the radius of the body's circumscribed sphere, as drawn: how far below the centre the marbles on the
+ * floor end (the name starts there), and how far the stand reaches.
+ */
+const floorBelow = 0.95
+
+/**
+ * Big and on the title's axis, right above the game's name: the cube fills the space from the top of the screen down
+ * to the name, and its stand lies behind the name.
+ */
+function aboveName(width: number, height: number): BodyLayout {
+  const orientation = width >= height ? 'landscape' : 'portrait'
+  const name = orientation === 'landscape' && height <= 520 ? titleName.short : titleName.regular
+  const nameTop = height / 2 - name.above - name.height / 2
+  const radius = Math.min((nameTop - topMargin) / (1 + floorBelow), width * 0.45)
+  return { orientation, centreX: width / 2, centreY: nameTop - floorBelow * radius, radius }
 }
 
 export function createTitleScene(host: HTMLElement, services: Pick<GameServices<null>, 'prefersReducedMotion'>): TitleScene {
@@ -112,7 +119,7 @@ export function createTitleScene(host: HTMLElement, services: Pick<GameServices<
 
   return {
     resize(viewport) {
-      const layout = scene.resize(viewport, besideTitle)
+      const layout = scene.resize(viewport, aboveName)
       visible = layout.radius >= smallestRadius
       scene.canvas.hidden = !visible
       scene.render()

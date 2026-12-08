@@ -119,7 +119,7 @@ Tah, který žádnou kuličkou nepohne, je platný tah: otočí těleso a počí
 | Pauza | Tlačítko pauzy šablony | dtto | `Esc` (šablona) |
 
 - **Gesto:** stisk a posun aspoň 24 CSS px do 700 ms. Směr určí delší ze složek posunu. Kratší nebo pomalejší pohyb se ignoruje. Při `pointercancel` nebo opuštění okna se gesto zahodí. Jedno gesto = nejvýš jeden tah.
-- **Šipky na obrazovce:** 4 kruhová tlačítka 56 × 56 px (zásah aspoň 48 × 48), vlevo, vpravo, nad a pod tělesem. Stojí 16 px vně kružnice opsané tělesu na obrazovce (průmět opsané koule), ne podle obrysu. Obrys se po tahu mění a šipky nesmí skákat. Ikona ukazuje směr. Mají `aria-label` (např. „Tip right“ / „Překlopit doprava“).
+- **Šipky na obrazovce:** 4 kruhová tlačítka 56 × 56 px (zásah aspoň 48 × 48), vlevo, vpravo, nad a pod tělesem. Stojí 4 px vně kružnice opsané tělesu na obrazovce (průmět opsané koule), ne podle obrysu. Obrys se po tahu mění a šipky nesmí skákat. Ikona ukazuje směr. Mají `aria-label` (např. „Tip right“ / „Překlopit doprava“).
 - **Tlačítka HUD:** Undo, Restart, (F) Hint, každé 48 × 48 px, s textovým popiskem pro čtečku.
 - **Během animace tahu** se vstup neprovede. Překlopení zadané v posledních 150 ms animace se uloží jako jediný čekající tah a provede se hned po ní. Další vstupy se zahodí. Undo a Restart se během animace neukládají, jen ignorují. Dvojklik nebo rychlé dvojí přejetí tedy udělá nejvýš 2 tahy, nikdy víc.
 - Nic není jen na hover. Hover jen zvýrazní šipku.
@@ -269,10 +269,10 @@ Po srovnání s 10 nedávno schválenými hrami CrazyGames (`docs/design/COMPARI
 
 | Prvek | Barva |
 |---|---|
-| Pozadí (`src/assets/backdrop-*.svg`) | gradient shora dolů `#EEF3FF` → `#F8F2FB`, měkké skvrny `#FFE3D6`, `#E7E1FF`, `#D8F3E8`, `#DBE8FF` v rozích, světlá záře uprostřed, drobné tvary v barvách kuliček s opacity 0,10–0,18 jen u okrajů |
+| Pozadí (`src/assets/backdrop-*.svg`) | klidný gradient shora dolů `#E2E9F5` → `#F5EEE8`, jen dvě velmi měkké skvrny v protějších rozích (`#FFE9DC` vlevo nahoře, `#E3F2EC` vpravo dole) a světlá záře uprostřed; žádné tvary, které by připomínaly kuličky nebo dílky, a žádné odstíny drážek |
 | Sklo kostky | `#FFFFFF`, opacity 0,16, hrany a zaoblení (poloměr 0,12 pole) `#FFFFFF` opacity 0,55 |
 | Hrany skla | `#FFFFFF` opacity 0,85, tloušťka 0,035 pole |
-| Drážky (trubičky) | `#8EA6EC` s vlastním světlem 0,25, poloměr 0,09 pole, na zadních stěnách přirozeně tlumené sklem |
+| Drážky (trubičky) | `#5468D4` s vlastním světlem 0,12, poloměr 0,09 pole, na zadních stěnách přirozeně tlumené sklem |
 | Podlaha | dlaždice po polích: `#5B8CFF` se světlým zaobleným čtvercem `#FFFFFF` 55 %, celá vrstva opacity 0,30 |
 | Podstavec | horní plocha `#FFFFFF`, bok `#FFC9D4`, stín `#3A3F7A` opacity 0,22 |
 | Kulička red / hole red | `#FF4D5E` |
@@ -303,7 +303,7 @@ Systémové: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica 
   - Kuličky na vzdálenějších stěnách zůstávají plně barevné. Jediná hloubková nápověda je velikost v perspektivě.
 
 ### 9.4 Kamera a rozvržení
-- Perspektivní kamera, zorné pole 30°, dívá se na střed tělesa ze směru, který je od osy `+z` otočený o 30° doprava a o 28° nahoru. Průměr opsané koule tělesa na obrazovce = `min(0,70 · kratší strana, kratší strana − 2 · (56 + 16 + 8))` CSS px, kde „kratší strana“ je kratší strana plochy pro těleso (definice na konci odstavce); 56 px je šipka, 16 px odstup a 8 px okraj. Na 320 × 480 vyjde 160 px. Při změně velikosti se přepočítá, nic se neořízne. Plocha pro těleso je herní plocha bez pruhu HUD a tlačítek (na výšku výška − 2 × 64 px, na šířku šířka − 72 px).
+- Perspektivní kamera, zorné pole 30°, dívá se na střed tělesa ze směru, který je od osy `+z` otočený o 30° doprava a o 28° nahoru. Průměr opsané koule tělesa na obrazovce = `min(0,85 · kratší strana, kratší strana − 2 · (56 + 4 + 4))` CSS px, kde „kratší strana“ je kratší strana plochy pro těleso (definice na konci odstavce); 56 px je šipka, 4 px odstup a 4 px okraj (WP4: těleso co největší, plocha plná). Na 320 × 480 vyjde 192 px, na 390 × 844 262 px. Při změně velikosti se přepočítá, nic se neořízne. Plocha pro těleso je herní plocha bez pruhu HUD a tlačítek (na výšku výška − 2 × 64 px, na šířku šířka − 72 px).
 - HUD: postup „Level n/6“ / „Úroveň n/6“ se třemi hvězdami, které ukazují, kolik hvězd by výhra dala s dosavadními tahy (§7), pod ním `Moves: t · ★★★ L`. Cíl úrovně: kapsle s kuličkou každé barvy úrovně (barva + znak z §9.1); kulička, která zapadla, se v kapsli změní na fajfku ve své barvě. Kulička se počítá jako zapadlá až ve chvíli, kdy ji animace do jamky dovede. Čtečka čte „Stars: n“ a „Marbles in their holes: x of y“.
 - Tlačítka hry jsou jen ikonová, kulatá, s `aria-label` a plochou aspoň 48 × 48 px (šipky 56 px).
 - Na výšku: HUD nahoře (vlevo postup a tahy vedle pauzy, vpravo kapsle cíle), těleso uprostřed se 4 šipkami, dole tlačítka Undo, Restart, (F) Hint.
@@ -328,7 +328,7 @@ Na výšku (390×844)               Na šířku (844×390)
 Hra používá obrazovky šablony (titul, výběr úrovní, nastavení, pauza, denní odměna, výsledek, chyba, načítání). Mění jen obsah a vzhled podle §9. Každé okno má křížek a cestu na titulní obrazovku (šablona).
 
 - **Načítání:** pozadí, logo, tenký pruh postupu. Do 2 s na 4G (§14).
-- **Titulní obrazovka.** Fáze P (WP4): titulka šablony (název, velké Play, ikonová tlačítka Levels a nastavení, mince) a za ní scéna hry přes `GameDefinition.createTitleScene` (spec R7 šablony): skleněná kostka úrovně 6 na podstavci se každých 1,6 s překlopí podle řešení úrovně, po výhře chvíli počká a objeví se znovu od začátku. Na šířku stojí vlevo od sloupce titulu, na výšku nad názvem; když by vyšla menší než poloměr 40 px, nekreslí se. Při `prefers-reduced-motion` stojí v počátečním stavu. Obal pro portál: `docs/design/cover/` (16:9, 2:3, 1:1). Fáze F (logo, pořadí a velikosti prvků vyžadují slot ve shellu šablony, seznam změn v §14):
+- **Titulní obrazovka.** Fáze P (WP4): titulka šablony (název, velké Play, ikonová tlačítka Levels a nastavení, mince) a za ní scéna hry přes `GameDefinition.createTitleScene` (spec R7 šablony): skleněná kostka úrovně 6 na podstavci se každých 1,6 s překlopí podle řešení úrovně, po výhře chvíli počká a objeví se znovu od začátku. Stojí v ose titulu nad názvem a vyplní místo od horního okraje k názvu (podstavec leží za názvem); poloha názvu ze šablony je v `src/marble/title.ts` (`titleName`). Když by kostka vyšla menší než poloměr 40 px, nekreslí se. Při `prefers-reduced-motion` stojí v počátečním stavu. Obal pro portál: `docs/design/cover/` (16:9, 2:3, 1:1). Fáze F (logo, pořadí a velikosti prvků vyžadují slot ve shellu šablony, seznam změn v §14):
   - Logo: „MARBLE“ nad „TURN“, systémové písmo tloušťky 800, `#1D2433`, řádek „TURN“ pootočený o −6°. Za „TURN“ leží červená kulička `#FF4D5E` velikosti verzálky, která se každé 4 s odkutálí o 12 px doprava a vrátí (600 ms, `easeInOutSine`).
   - Pohyb: za logem ve smyčce scéna ze hry. Skleněná kostka s 2 kuličkami se každých 1,6 s překlopí (pevný scénář: všech 9 tahů řešení úrovně 6 prototypu, kuličky zapadnou v 8. a 9. tahu, pak reset prolnutím 400 ms). Ze scény je poznat „překlopím, kuličky jedou“.
   - Hlavní tlačítko „Play“ / „Hrát“ (při uloženém postupu „Continue“ / „Pokračovat“), 64 px vysoké, `#1A62D6`. Menší „Levels“ a ikona nastavení.

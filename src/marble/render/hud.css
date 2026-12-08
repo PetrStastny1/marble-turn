@@ -110,9 +110,10 @@
 
 .marble-moves {
   font-size: var(--text-subhead);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: var(--label-secondary);
+  color: var(--label);
 }
 
 /* Landscape: under the pause button, clear of the left arrow, and the goal under them. */
@@ -175,7 +176,7 @@
 }
 
 .marble-button:disabled {
-  opacity: 0.35;
+  opacity: 0.5;
   cursor: default;
 }
 
